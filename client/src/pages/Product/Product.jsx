@@ -3,7 +3,7 @@ import { useParams } from 'react-router';
 import { useNavigate } from 'react-router-dom';
 import ProductDescription from './productDescription';
 import CustomerReview from './CustomerReview';
-import { api } from '@/lib/axios';
+import { getProduct } from '@/lib/productStore.instance';
 
 import {
   Breadcrumb,
@@ -20,9 +20,9 @@ export default function Product(){
     const navigate = useNavigate();
 
     useEffect(()=>{
-        api.get(`/api/product/${id}`)
-        .then((res) => {
-          setProduct(res.data);
+        getProduct(id)
+        .then((data) => {
+          setProduct(data);
         })
         .catch((err) => {
           console.error('Failed to fetch products:', err);

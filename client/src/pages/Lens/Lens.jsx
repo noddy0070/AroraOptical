@@ -14,6 +14,7 @@ import BlueFilterLens from './BlueFilterLens';
 import LensTint from './LensTint';
 import UploadPrescription from './UploadPrescription';
 import { api } from '@/lib/axios';
+import { getProduct } from '@/lib/productStore.instance';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 
@@ -60,9 +61,9 @@ export default function Lens() {
   },[]);
   const fetchProductDetails = async () => {
     // Lens flow should use public product details endpoint
-    const response = await api.get(`/api/product/${productId}`);
-    setProduct(response.data);
-    setAmount(response.data.price);
+    const data = await getProduct(productId);
+    setProduct(data);
+    setAmount(data.price);
   }
 
   // isSellable is stored as the string "true"/"false" on the Product model, not a boolean

@@ -144,6 +144,23 @@ const Layout = () => {
       {/* Show navbars unless on login/signup/admin/lens routes */}
       {!shouldHideNavbar && (
         <>
+        <div className=" top-0 left-0 z-[9999] flex min-h-10 w-full items-center justify-center gap-3 border-b border-[#e5484d]/30 bg-[#0a0a0a]/95 px-4 py-2 text-center backdrop-blur-md">
+  <span className="relative flex h-2 w-2 shrink-0">
+    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#e5484d] opacity-75" />
+    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#e5484d]" />
+  </span>
+
+  <p className="font-mono text-[10px] leading-relaxed tracking-[0.08em] text-white/70 sm:text-xs">
+    <span className="font-semibold text-[#e5484d]">
+      SYSTEM NOTICE
+    </span>
+    <span className="mx-2 text-white/20">|</span>
+    Website currently under maintenance. Some features may not work as expected.
+    <span className="ml-1 text-white/40">
+      We apologize for the inconvenience.
+    </span>
+  </p>
+</div>
           <PrimaryNavbar />
           <SecondaryNavbar />
         </>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '@/lib/axios';
+import { getProduct } from '@/lib/productStore.instance';
 import { toast } from 'react-toastify';
 import { Link } from 'react-router-dom';
 import { toTitleCase } from '../../../shared/pipes/strFormatting';
@@ -116,7 +117,7 @@ const OrderManagement = () => {
     if (!pid) return;
     setSpecLoading(true);
     try {
-      const { data } = await api.get(`/api/product/${pid}`, {});
+      const data = await getProduct(pid);
       setSpecModal(prev => prev ? { ...prev, fetched: data } : prev);
     } catch {
       // show snapshot-only if fetch fails
