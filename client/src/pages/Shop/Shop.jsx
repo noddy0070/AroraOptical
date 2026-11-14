@@ -4,7 +4,7 @@ import Item from './item';
 import Filters from '../../components/Filters.jsx';
 import { api } from '@/lib/axios';
 import { TransitionLink } from '@/Routes/TransitionLink';
-import shopBanner1 from '../../assets/images/shopBanner1.png'
+import shopBanner1 from '../../assets/images/banners/shop-banner-1.png';
 const sortOptions = [
     'Price: Low to High',
     'Price: High to Low',
@@ -360,7 +360,7 @@ export default function Shop({category, audience}) {
                     loading="eager"
                     fetchpriority="high"
                     sizes="100vw"
-                    className='relative hide-scrollbar w-full h-[100vw] md:h-[25.25vw] object-cover clickable'
+                    className='relative hide-scrollbar w-full  object-cover clickable'
                     src={shopBanner1}
                 />
                 <IconButton className='absolute right-[4vw] md:right-[4vw] top-[3vw] md:top-[3vw]' btnSizePhone={12} paddingPhone={1} iconWidthPhone={20} btnSize={3.0625} padding={.85} iconWidth={2.1875}/>

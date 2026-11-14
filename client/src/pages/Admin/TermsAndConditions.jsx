@@ -16,7 +16,7 @@ const TermsAndConditions = () => {
       'In no event shall AroraOptical, nor its directors, employees, partners, agents, suppliers, or affiliates, be liable for any indirect, incidental, special, consequential, or punitive damages, including without limitation, loss of profits, data, use, goodwill, or other intangible losses.',
       'These Terms shall be interpreted and governed by the laws of India, without regard to its conflict of law provisions.'
     ],
-    email: 'support@aroraopticals.com',
+    email: 'sales@aroraopticals.com',
     number: '+91-9876543210',
     introduction: 'These Terms and Conditions ("Terms") govern your use of our website and services. By accessing or using our website, you agree to be bound by these Terms.'
   });

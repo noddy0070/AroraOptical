@@ -83,6 +83,7 @@ import TermsAndConditions from "./pages/Policies/TermsAndConditions.jsx";
 
 // ========== UTILITIES & PROVIDERS ==========
 import {ProtectedRoute} from "./providers/RoutesProvider.jsx";
+import ScrollToTop from "./Routes/ScrollToTop.jsx";
 
 /**
  * Page Component - Sets document title for each route
@@ -248,6 +249,7 @@ export default function App() {
   return <div className="h-screen">
     
     <BrowserRouter>
+    <ScrollToTop/>
       <ToastContainer
         position="top-center"
         autoClose={2000}

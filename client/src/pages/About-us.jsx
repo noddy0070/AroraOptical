@@ -105,8 +105,8 @@ export default function AboutUs() {
                             <span className='font-bold'>Email</span>
                         </p>
                         <p className='text-[#757575] text-regularTextPhone md:text-regularText leading-[150%] font-roboto'>
-                        <a href="mailto:support@aroraopticals.com" className="underline md:no-underline hover:underline">
-                            support@aroraopticals.com
+                        <a href="mailto:sales@aroraopticals.com" className="underline md:no-underline hover:underline">
+                            sales@aroraopticals.com
                         </a>
                         </p>
                     </div>

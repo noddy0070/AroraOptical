@@ -17,8 +17,9 @@ const SectionLoader = () => (
 );
 
 export default function Home() {
-    return(
+    return( 
         <div className='relative bg-offwhitebg pt-[.25vw] overflow-hidden px-[5vw] md:px-[2vw]'>
+            
             {/* Priority sections loaded immediately */}
             <HeroSection/>
             <Categories/>
