@@ -115,7 +115,6 @@ export default function Cart(){
             setLoading(false);
         }
     };
-
     return (
         <div className='bg-[#F5F5F5]'>
         <div className='mx-[5vw] md:mx-[2vw] bg-white rounded-[5vw] md:rounded-[2vw] p-[5vw] md:p-[2vw] mt-[6vw] md:mt-[3vw]'>
@@ -126,9 +125,16 @@ export default function Cart(){
             <div className='flex flex-col md:flex-row text-regularTextPhone md:text-regularText roboto gap-[6vw] md:gap-[3.75vw]'>
                 <div className='flex flex-col gap-[4vw] md:gap-[2vw] w-full md:w-[57.6875vw] overflow-y-auto hide-scrollbar'>
                     {error && <p className='text-red-500 text-center text-regularTextPhone md:text-regularText'>{error}</p>}
-                    {cartItems.map((item) => (
-                        <CartItem key={item.productId._id} item={item} handleRemoveItem={handleRemoveItem} updateQuantity={updateQuantity}/>
-                    ))}
+                    {cartItems.map((item) =>
+  item.productId?._id ? (
+    <CartItem
+      key={item.productId._id}
+      item={item}
+      handleRemoveItem={handleRemoveItem}
+      updateQuantity={updateQuantity}
+    />
+  ) : null
+)}
                 </div>
                 <CartOrderSummary cartItems={cartItems} totalPrice={totalPrice} discount={discount} deliveryPrice={deliveryPrice} finalPrice={finalPrice} replacementPolicyIcon={replacementPolicyIcon} deliveryTimeIcon={deliveryTimeIcon} loading={loading}/>
             </div>

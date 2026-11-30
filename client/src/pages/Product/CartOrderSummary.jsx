@@ -50,7 +50,7 @@ const CartOrderSummary = ({ totalPrice, discount, finalPrice, replacementPolicyI
                     <TitleButton2 
                         className='mt-[5vw] md:mt-[1.25vw] mx-auto bg-black w-full md:w-auto' 
                         btnHeightPhone={12}
-                        btnWidthPhone={100}
+                        btnWidthPhone={80}
                         btnRadiusPhone={12}
                         btnHeight={3} 
                         btnWidth={30} 

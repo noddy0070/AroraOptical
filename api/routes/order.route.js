@@ -1,5 +1,6 @@
 import express from 'express';
 import { authMiddleware } from '../middleware/auth.js';
+import { authorize } from '../middleware/authorize.js';
 import {
   createOrder,
   getAllOrders,
@@ -36,9 +37,9 @@ router.post('/:orderId/cancel', authMiddleware, cancelOrder);
 
 
 // Admin routes
-router.get('/admin/delhivery-warehouses', authMiddleware, getDelhiveryWarehouses);
-router.get('/admin/all', authMiddleware, getAllOrders);
-router.put('/admin/:orderId/status', authMiddleware, updateOrderStatus);
-router.delete('/admin/:orderId', authMiddleware, deleteOrder);
+router.get('/admin/delhivery-warehouses', authMiddleware, authorize('admin', 'super-admin'), getDelhiveryWarehouses);
+router.get('/admin/all', authMiddleware, authorize('admin', 'super-admin'), getAllOrders);
+router.put('/admin/:orderId/status', authMiddleware, authorize('admin', 'super-admin'), updateOrderStatus);
+router.delete('/admin/:orderId', authMiddleware, authorize('admin', 'super-admin'), deleteOrder);
 
 export default router; 

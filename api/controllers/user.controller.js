@@ -1,7 +1,7 @@
 import User from "../models/user.model.js";
 import bcryptjs from 'bcryptjs';
 import mongoose from "mongoose";
-import Prescription from "../models/prescription.model.js";
+import { canAssignRole, canManageUser, isValidRole } from "../utils/roles.js";
 export const test=(req,res)=>{;
     res.json({message:'Hello World'});
 }
@@ -9,11 +9,15 @@ export const test=(req,res)=>{;
 
 // Editing User Profile Function
 export const update=async (req,res)=>{
-    if(req.body.id!==req.params.id){
-        return;}
+    if (String(req.user?.id) !== String(req.params.id)) {
+        return res.status(403).json({ success: false, message: 'You can only update your own profile.' });
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body, 'role')) {
+        return res.status(400).json({ success: false, message: 'Role cannot be changed through profile updates.' });
+    }
 
     try{
-        const updateUser=await User.findByIdAndUpdate(req.params.id,
+        const updateUser=await User.findByIdAndUpdate(req.user.id,
             {$set:{
                 name:req.body.name,
                 gender:req.body.gender,
@@ -22,11 +26,17 @@ export const update=async (req,res)=>{
                 state:req.body.state,
                 address:req.body.address,
                 zipcode:req.body.zipcode,
-            }},{new:true}
+            }},{new:true, runValidators:true, projection:'-password'}
         )
-        res.status(200).json({success:true,message:updateUser});
+        if (!updateUser) {
+            return res.status(404).json({ success: false, message: 'User not found.' });
+        }
+        const safeUser = updateUser.toObject();
+        delete safeUser.password;
+        return res.status(200).json({success:true,message:safeUser});
     }catch(error){
-        console.log(error.message);
+        console.error('Profile update error:', error);
+        return res.status(500).json({ success: false, message: 'Failed to update profile.' });
     }
 }
 
@@ -34,7 +44,21 @@ export const update=async (req,res)=>{
 // Fetching All User
 export const getUsers = async (req, res, next) => {
   try {
-    const users= await User.find();
+    const users = await User.aggregate([
+      {
+        $project: {
+          name: 1,
+          email: 1,
+          number: 1,
+          gender: 1,
+          blocked: 1,
+          role: 1,
+          createdAt: 1,
+          orderCount: { $size: { $ifNull: ['$orders', []] } },
+        },
+      },
+      { $sort: { createdAt: -1 } },
+    ]);
 
     res.status(200).json({
       users,
@@ -48,11 +72,24 @@ export const getUsers = async (req, res, next) => {
 
 export const addUser= async (req,res,next)=>{
     const {email,name,state,city,password,role,gender,address,zipcode,number}=req.body;
-    const hashedPassword=bcryptjs.hashSync(password,10);
-    const newUser= new User({email,name,state,city,password:hashedPassword,role,gender,address,zipcode,number});
+    if (!name?.trim() || !email?.trim() || !password || !role) {
+      return res.status(400).json({ success: false, message: 'Name, email, password, and role are required.' });
+    }
+    if (!isValidRole(role)) {
+      return res.status(400).json({ success: false, message: 'Invalid user role.' });
+    }
+    if (!canAssignRole(req.userRole, role)) {
+      return res.status(403).json({ success: false, message: 'You cannot assign the super-admin role.' });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 8 characters.' });
+    }
+
     try{
+        const hashedPassword=await bcryptjs.hash(password,10);
+        const newUser= new User({email:email.trim().toLowerCase(),name:name.trim(),state,city,password:hashedPassword,role,gender,address,zipcode,number});
         await newUser.save();
-    res.status(201).json('User created successfully');
+        res.status(201).json('User created successfully');
     }catch(error){
         next(error);
     }
@@ -62,10 +99,16 @@ export const addUser= async (req,res,next)=>{
 export const getUser = async (req, res, next) => {
   const { id } = req.params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
-    return res.status(400).json({ message: "Invalid product ID" });
+    return res.status(400).json({ success: false, message: "Invalid user ID." });
   }
   try {
-    const user = await User.findById(id);
+    const user = await User.findById(id).select('-password -cart -wishlist -addressList -prescriptions -orders');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    if (!canManageUser(req.user.id, req.userRole, user, 'view')) {
+      return res.status(403).json({ success: false, message: 'You cannot view this user.' });
+    }
     res.status(200).json({success:true,message:user});
   } catch (err) {
     console.error('Error fetching product:', err);
@@ -79,10 +122,14 @@ export const deleteUser = async (req, res, next) => {
     return res.status(400).json({ success: false, message: "Invalid user ID" });
   }
   try {
-    const user = await User.findByIdAndDelete(id);
+    const user = await User.findById(id);
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
+    if (!canManageUser(req.user.id, req.userRole, user, 'delete')) {
+      return res.status(403).json({ success: false, message: 'You cannot delete this user.' });
+    }
+    await User.deleteOne({ _id: user._id });
     res.status(200).json({ success: true, message: "User deleted successfully" });
   } catch (err) {
     console.error('Error deleting user:', err);
@@ -96,21 +143,52 @@ export const adminUpdateUser = async (req, res, next) => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
     return res.status(400).json({ success: false, message: "Invalid user ID" });
   }
-  const { name, email, number, gender, role, address, city, state, zipcode } = req.body;
   try {
-    const updatedUser = await User.findByIdAndUpdate(
-      id,
-      { $set: { name, email, number, gender, role, address, city, state, zipcode } },
-      { new: true, runValidators: true }
-    );
-    if (!updatedUser) {
+    const user = await User.findById(id);
+    if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
-    res.status(200).json({ success: true, user: updatedUser });
+    const requestedRole = Object.prototype.hasOwnProperty.call(req.body, 'role')
+      ? req.body.role
+      : user.role;
+    if (!isValidRole(requestedRole)) {
+      return res.status(400).json({ success: false, message: 'Invalid user role.' });
+    }
+    const roleChanged = requestedRole !== user.role;
+    if (!canManageUser(req.user.id, req.userRole, user, roleChanged ? 'role' : 'update')) {
+      return res.status(403).json({ success: false, message: 'You cannot modify this user.' });
+    }
+    if (roleChanged && !canAssignRole(req.userRole, requestedRole)) {
+      return res.status(403).json({ success: false, message: 'You cannot assign the super-admin role.' });
+    }
+    if (
+      (Object.prototype.hasOwnProperty.call(req.body, 'name') && !String(req.body.name || '').trim()) ||
+      (Object.prototype.hasOwnProperty.call(req.body, 'email') && !String(req.body.email || '').trim())
+    ) {
+      return res.status(400).json({ success: false, message: 'Name and email cannot be empty.' });
+    }
+
+    const allowedFields = ['name', 'email', 'number', 'gender', 'address', 'city', 'state', 'zipcode'];
+    for (const field of allowedFields) {
+      if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+        user[field] = field === 'name' || field === 'email'
+          ? String(req.body[field] || '').trim()
+          : req.body[field];
+      }
+    }
+    if (roleChanged) user.role = requestedRole;
+    await user.save();
+
+    const safeUser = user.toObject();
+    delete safeUser.password;
+    res.status(200).json({ success: true, user: safeUser });
   } catch (err) {
     console.error('Error updating user:', err);
     if (err.code === 11000) {
       return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
+    }
+    if (err.name === 'ValidationError' || err.name === 'CastError') {
+      return res.status(400).json({ success: false, message: err.message });
     }
     res.status(500).json({ success: false, message: 'Server error updating user' });
   }
@@ -294,6 +372,9 @@ export const toggleBlockUser = async (req, res, next) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
+    if (!canManageUser(req.user.id, req.userRole, user, 'block')) {
+      return res.status(403).json({ success: false, message: 'You cannot change this user status.' });
+    }
 
     // Toggle the blocked status
     user.blocked = user.blocked === "true" ? "false" : "true";
@@ -367,92 +448,16 @@ export const editAddressInList = async (req, res) => {
   }
 };
 
-export const addPrescription = async (req, res) => {
-  try {
-    const prescriptionForm = req.body;
-    const prescriptionData = {
-      userId: req.body.userId,
-      prescriptionName: prescriptionForm.prescriptionName,
-      prescriptionDate: prescriptionForm.prescriptionDate,
-      rightEye: {
-        sphere: prescriptionForm.prescriptionRightSphere,
-        cylinder: prescriptionForm.prescriptionRightCylinder,
-        axis: prescriptionForm.prescriptionRightAxis,
-        add: prescriptionForm.prescriptionRightNear,
-      },
-      leftEye: {
-        sphere: prescriptionForm.prescriptionLeftSphere,
-        cylinder: prescriptionForm.prescriptionLeftCylinder,
-        axis: prescriptionForm.prescriptionLeftAxis,
-        add: prescriptionForm.prescriptionLeftNear,
-      },
-      pupillaryDistance: {
-        main: prescriptionForm.prescriptionPupilsDistance,
-        left: prescriptionForm.prescriptionLeftPupilsDistance,
-        right: prescriptionForm.prescriptionRightPupilsDistance,
-      },
-      otherDetails: prescriptionForm.prescriptionOtherDetails,
-      ...(prescriptionForm.prescriptionImage ? { prescriptionImage: prescriptionForm.prescriptionImage } : {}),
-      termsAccepted: true,
-      source: 'Manual Entry',
-    };
-    const newPrescription = new Prescription(prescriptionData);
-    await newPrescription.save();
-    const user = await User.findById(prescriptionData.userId);
-    user.prescriptions.push(newPrescription._id);
-    await user.save();
-    res.status(200).json({ success: true, message: 'Prescription added successfully' });
-  } catch (error) {
-    console.error('Add prescription error:', error);
-    res.status(500).json({ success: false, message: 'Failed to add prescription' });
-  }
-};
-
-export const addPhotoPrescription = async (req, res) => {
-  try {
-    const { userId, prescriptionImage } = req.body;
-    if (!prescriptionImage) {
-      return res.status(400).json({ success: false, message: 'Prescription image is required' });
-    }
-    const today = new Date();
-    const dateStr = today.toISOString().split('T')[0];
-    const newPrescription = new Prescription({
-      userId,
-      prescriptionName: `Photo Upload - ${today.toLocaleDateString('en-IN')}`,
-      prescriptionDate: dateStr,
-      prescriptionImage,
-      termsAccepted: true,
-      source: 'Image Upload',
-    });
-    await newPrescription.save();
-    const user = await User.findById(userId);
-    user.prescriptions.push(newPrescription._id);
-    await user.save();
-    res.status(200).json({ success: true, prescriptionId: newPrescription._id, message: 'Photo prescription saved' });
-  } catch (error) {
-    console.error('Add photo prescription error:', error);
-    res.status(500).json({ success: false, message: 'Failed to save photo prescription' });
-  }
-};
-
-export const getPrescriptions = async (req, res) => {
-  try {
-    const { userId } = req.params;
-    const prescriptions = await Prescription.find({userId: userId});
-    res.status(200).json({ success: true, prescriptions: prescriptions });
-  } catch (error) {
-    console.error('Get prescriptions error:', error);
-    res.status(500).json({ success: false, message: 'Failed to get prescriptions' });
-  }
-};
-
 // Get user orders
 export const getOrders = async (req, res) => {
   try {
     const { userId } = req.params;
+    if (String(req.user.id) !== String(userId)) {
+      return res.status(403).json({ success: false, message: 'You can only view your own orders.' });
+    }
     
     // Find user and populate orders with order details
-    const user = await User.findById(userId)
+    const user = await User.findById(req.user.id)
       .populate({
         path: 'orders.orderId',
         model: 'Order'

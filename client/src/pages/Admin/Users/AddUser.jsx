@@ -3,12 +3,14 @@ import { api } from '@/lib/axios';
 import { State, City } from "country-state-city";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
+import { useSelector } from 'react-redux';
 
 const COUNTRY = "IN";
 
 const ROLE_OPTIONS = [
   { value: "user",            label: "Customer" },
   { value: "product-manager", label: "Product Manager" },
+  { value: "admin",           label: "Admin" },
   { value: "super-admin",     label: "Super Admin" },
 ];
 
@@ -86,6 +88,10 @@ const Select = ({ error, children, ...props }) => (
 // ── Main Component ────────────────────────────────────────────────────────────
 const AddUser = () => {
   const navigate  = useNavigate();
+  const { user: currentUser } = useSelector((state) => state.auth);
+  const roleOptions = ROLE_OPTIONS.filter((role) => (
+    currentUser?.role === 'super-admin' || role.value !== 'super-admin'
+  ));
   const [form, setForm]       = useState({ name: '', email: '', number: '', role: '', gender: '', password: '', address: '', zipcode: '', state: '', city: '' });
   const [errors, setErrors]   = useState({});
   const [touched, setTouched] = useState({});
@@ -211,7 +217,7 @@ const AddUser = () => {
               <Field label="Role" required error={errors.role}>
                 <Select name="role" value={form.role} onChange={handleChange} onBlur={handleBlur} error={errors.role}>
                   <option value="">Select role</option>
-                  {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  {roleOptions.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </Select>
               </Field>
               <Field label="Password" required error={errors.password}>

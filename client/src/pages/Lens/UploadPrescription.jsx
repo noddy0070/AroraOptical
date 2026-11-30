@@ -1,7 +1,6 @@
 import { useState, useRef } from 'react';
 import axios from 'axios';
 import { api } from '@/lib/axios';
-import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { PriceBreakdown, formatCoatingLabel } from '@/components/lensFeatureBox';
 import { CartButton, ContactUsButton } from '@/components/button';
@@ -10,7 +9,6 @@ const CLOUDINARY_URL = 'https://api.cloudinary.com/v1_1/dohfbsepn/image/upload';
 const CLOUDINARY_UPLOAD_PRESET = 'AroraOpticals';
 
 export default function UploadPrescription({ form, addProductToCart, amount, basePrice=0, coatingPrice=null, thicknessPrice=null, isSellable=true, getContactUrl }) {
-  const { user } = useSelector(state => state.auth);
   const [imageUrl, setImageUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -37,6 +35,7 @@ export default function UploadPrescription({ form, addProductToCart, amount, bas
   };
 
   const handleAddToCart = async () => {
+    if (adding || uploading) return;
     if (!imageUrl) {
       toast.error('Please upload your prescription photo first');
       return;
@@ -44,7 +43,6 @@ export default function UploadPrescription({ form, addProductToCart, amount, bas
     setAdding(true);
     try {
       const res = await api.post('/api/user/prescription/add-photo', {
-        userId: user._id,
         prescriptionImage: imageUrl,
       }, {  });
       if (res.data.success) {
@@ -109,7 +107,7 @@ export default function UploadPrescription({ form, addProductToCart, amount, bas
             thicknessPrice={form.lensThickness ? thicknessPrice : null}
           />
           {isSellable ? (
-            <CartButton onClick={handleAddToCart} />
+            <CartButton onClick={handleAddToCart} disabled={adding || uploading} />
           ) : (
             <ContactUsButton href={getContactUrl(form, amount)} />
           )}

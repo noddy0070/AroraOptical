@@ -2,6 +2,8 @@ import Order from '../models/order.model.js';
 import User from '../models/user.model.js';
 import Product from '../models/product.model.js';
 import Notification from '../models/notification.model.js';
+import mongoose from 'mongoose';
+import { parsePagination } from '../utils/pagination.js';
 import * as delhiveryAPI from '../utils/delhivery.js';
 
 import dotenv from 'dotenv';
@@ -212,6 +214,53 @@ export const getAllOrders = async (req, res) => {
   } catch (error) {
     console.error('Get all orders error:', error);
     res.status(500).json({ success: false, message: 'Failed to fetch orders' });
+  }
+};
+
+export const getUserOrderHistory = async (req, res) => {
+  const { userId } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    return res.status(400).json({ success: false, message: 'Invalid user ID.' });
+  }
+
+  const pagination = parsePagination(req.query.page, req.query.limit);
+  if (!pagination) {
+    return res.status(400).json({ success: false, message: 'Page and limit must be positive integers.' });
+  }
+  const { page, limit: pageLimit } = pagination;
+
+  try {
+    const userExists = await User.exists({ _id: userId });
+    if (!userExists) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    const query = { userId };
+    const [orders, totalOrders] = await Promise.all([
+      Order.find(query)
+        .select('userId products totalPrice status orderDate shippingAddress paymentDetails deliveryCharges codCharges taxAmount discountAmount finalAmount notes shippingDetails createdAt')
+        .populate('products.productId', 'modelName modelTitle modelCode brand images price')
+        .sort({ orderDate: -1, createdAt: -1 })
+        .skip((page - 1) * pageLimit)
+        .limit(pageLimit),
+      Order.countDocuments(query),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        orders,
+        pagination: {
+          currentPage: page,
+          totalPages: Math.ceil(totalOrders / pageLimit),
+          totalOrders,
+          limit: pageLimit,
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Get user order history error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch user order history.' });
   }
 };
 

@@ -18,7 +18,7 @@ const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
 
     useEffect(() => {
         const fetchPrescription = async () => {
-            const response = await api.get(`/api/user/prescription/${user._id}`);
+            const response = await api.get('/api/user/prescription');
             setPrescription(response.data.prescriptions);
         };
         fetchPrescription();
@@ -90,19 +90,21 @@ const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
                     {/* Total + quantity */}
                     <div className='flex items-center justify-between gap-[2vw] md:gap-2 mt-[1.5vw] md:mt-[.4vw]'>
                         <div className='flex items-center gap-[2vw] md:gap-[.5vw]'>
+                            <button onClick={() => updateQuantity(product._id, -1)} disabled={item.quantity <= 1} className={`flex items-center justify-center ${item.quantity <= 1 ? 'opacity-50 cursor-not-allowed' : ''}`}>
                             <img
                                 src={subtract}
-                                className='cursor-pointer w-[5.5vw] md:w-5 h-[5.5vw] md:h-5'
-                                onClick={() => updateQuantity(product._id, -1)}
+                                className='cursor-pointer w-[5.5vw] md:w-5 h-[5.5vw] md:h-5' 
                             />
+                            </button>
                             <p className='w-[10vw] md:w-8 text-smallTextPhone md:text-sm py-[.5vw] md:py-[.15vw] text-center border border-gray-300 rounded-[3vw] md:rounded-lg'>
                                 {item.quantity}
                             </p>
+                            <button onClick={() => updateQuantity(product._id, 1)} disabled={item.quantity >= 99} className={`flex items-center justify-center ${item.quantity >= 99 ? 'opacity-50 cursor-not-allowed' : ''}`}>
                             <img
                                 src={add}
                                 className='cursor-pointer w-[5.5vw] md:w-5 h-[5.5vw] md:h-5'
-                                onClick={() => updateQuantity(product._id, 1)}
                             />
+                            </button>
                         </div>
                         <p className='text-smallTextPhone md:text-sm font-semibold text-gray-700'>
                             Total: {formatINR((item.totalAmount ?? product.price) * item.quantity)}

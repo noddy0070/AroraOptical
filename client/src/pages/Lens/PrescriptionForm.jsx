@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import { api } from '@/lib/axios';
-import { useSelector,useDispatch } from 'react-redux';
+import { useDispatch } from 'react-redux';
 import { toast } from 'react-toastify';
 import { loginSuccess } from '@/redux/slice/authSlice';
 
 export default function PrescriptionForm({form,setSubFocusedPrescription,onPrescriptionAdded}) {
-    const { user } = useSelector(state => state.auth);
     const [twoPD, setTwoPD] = useState(false);
     const [acceptTC, setAcceptTC] = useState(false);
     const [prescriptionForm, setPrescriptionForm] = useState({
-        userId: user._id,
         prescriptionName: "",
         prescriptionDate: "",
         prescriptionRightSphere: "",
@@ -27,6 +25,11 @@ export default function PrescriptionForm({form,setSubFocusedPrescription,onPresc
     });
     const [error, setError] = useState("");
     const dispatch = useDispatch();
+
+    const updateUser = async () => {
+        const userRes = await api.get('/api/auth/me');
+        dispatch(loginSuccess({ user: userRes.data.user }));
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -63,6 +66,7 @@ export default function PrescriptionForm({form,setSubFocusedPrescription,onPresc
         try{
             const response = await api.post('/api/user/prescription/add', {
                 ...prescriptionForm,
+                termsAccepted: acceptTC,
             }, {
                 headers: {
                     'Content-Type': 'application/json'
@@ -71,7 +75,6 @@ export default function PrescriptionForm({form,setSubFocusedPrescription,onPresc
             if(response.data.success){
                 toast.success('Prescription added successfully');
                 setPrescriptionForm({
-                    userId: user._id,
                     prescriptionName: "",
                     prescriptionDate: "",
                     prescriptionRightSphere: "",
@@ -101,11 +104,6 @@ export default function PrescriptionForm({form,setSubFocusedPrescription,onPresc
             setError("Enter valid prescription");
         }
 
-        const updateUser = async () => {
-            const userRes = await api.get('/api/auth/me', {  });
-            dispatch(loginSuccess({ user: userRes.data.user }));
-            
-        }
     }
 
     return (
@@ -157,7 +155,7 @@ export default function PrescriptionForm({form,setSubFocusedPrescription,onPresc
                         </div>
                         {/* Axis */}
                         <div className="grid grid-rows-3 w-full md:w-[10vw] items-center">
-                            <span className="font-medium mt-auto mb-[.5vw] md:mb-[.125vw] text-regularTextPhone md:text-regularText">Axis <span className="text-tinyTextPhone md:text-xs text-gray-500">(0-180)</span></span>
+                            <span className="font-medium mt-auto mb-[.5vw] md:mb-[.125vw] text-regularTextPhone md:text-regularText">Axis <span className="text-tinyTextPhone md:text-xs text-gray-500">(0-180 (exclusive))</span></span>
                             <input
                                 type="number"
                                 min="1"

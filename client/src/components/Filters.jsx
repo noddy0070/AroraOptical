@@ -88,10 +88,10 @@ import {Size as size, Colors as color, Material as frameMaterial, Type as frameT
             <path fillRule="evenodd" clipRule="evenodd" d="M6.32702 6.47135C6.1464 6.65197 5.85361 6.65197 5.67299 6.47135L0.957725 1.75608C0.777112 1.57546 0.777112 1.28267 0.957725 1.10205L1.17575 0.884C1.35636 0.70338 1.6492 0.70338 1.82982 0.884L6 5.05421L10.1702 0.884C10.3508 0.70338 10.6436 0.70338 10.8242 0.884L11.0423 1.10205C11.2229 1.28267 11.2229 1.57546 11.0423 1.75608L6.32702 6.47135Z" fill="currentColor"/>
           </svg>
         </div>
-        <div className={`transition-all duration-300 ease-in-out overflow-hidden ${
+        <div className={`transition-all duration-300 ease-in-out  overflow-y-auto ${
           isOpen ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'
         }`}>
-          <div className="flex flex-row flex-wrap gap-[2vw] md:gap-[.5vw] pb-[3vw] md:pb-[1vw]">
+          <div className="flex flex-row flex-wrap gap-[2vw] md:gap-[.5vw] pb-[3vw] md:pb-[1vw] ">
             {options.map((option, index) => (
               id === 'Colors' ? (
                 <div

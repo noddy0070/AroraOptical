@@ -110,6 +110,8 @@ const orderSchema = new mongoose.Schema({
   },
 }, { timestamps: true });
 
+orderSchema.index({ userId: 1, orderDate: -1 });
+
 // Instance method to add product to order with prescription
 orderSchema.methods.addProduct = function(productId, quantity, price, prescriptionId = null, lensOptions = {}) {
   this.products.push({

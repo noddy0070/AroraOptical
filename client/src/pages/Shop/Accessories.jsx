@@ -4,7 +4,8 @@ import AccessoriesItem from './accessoriesItem';
 import Filters from '../../components/Filters.jsx';
 import { api } from '@/lib/axios';
 import { TransitionLink } from '@/Routes/TransitionLink';
-import shopBanner1 from '../../assets/images/shopBanner1.png'
+import shopBanner1 from '../../assets/images/banners/shop-banner-1.png';
+
 import { useNavigate, useLocation } from 'react-router-dom';
 import { accessories } from '@/data/product';
 const sortOptions = [
@@ -119,16 +120,16 @@ export default function Accessories({category, audience}) {
 
     return (
         <div className=''>
-            <div className='relative w-full h-[100vw] md:h-[25.25vw]'>
+            <div className='relative w-full  md:h-[25.25vw]'>
                 <img 
                     alt='Shop Banner'
                     loading="eager"
                     fetchpriority="high"
                     sizes="100vw"
-                    className='relative hide-scrollbar w-full h-[100vw] md:h-[25.25vw] object-cover clickable'
+                    className='relative hide-scrollbar object-cover clickable'
                     src={shopBanner1}
                 />
-                <IconButton className='absolute right-[4vw] md:right-[4vw] top-[3vw] md:top-[3vw]' btnSizePhone={12} paddingPhone={1} iconWidthPhone={20} btnSize={3.0625} padding={.85} iconWidth={2.1875}/>
+                <IconButton className='absolute right-[4vw] md:right-[4vw] top-[3vw] md:top-[3vw]' btnSizePhone={6} paddingPhone={1} iconWidthPhone={14} btnSize={3.0625} padding={.85} iconWidth={2.1875}/>
             </div>
             <section className="mb-[4vw] md:mb-[32px] mt-[6vw] md:mt-[4vw] mx-[5vw] md:mx-[0px] overflow-x-auto whitespace-nowrap md:overflow-x-visible md:whitespace-normal md:flex justify-center md:flex-row gap-[2vw] md:gap-[20px] lg:gap-[24px] flex-wrap hide-scrollbar">
                     {categories.map((name, index) => (

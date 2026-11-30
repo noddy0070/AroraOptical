@@ -4,7 +4,7 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test utils/roles.test.js utils/prescriptionData.test.js utils/pagination.test.js controllers/prescription.controller.test.js controllers/order.controller.test.js controllers/user.controller.test.js middleware/authorize.test.js",
     "dev": "nodemon index.js",
     "build": "npm install && npm install --prefix ../client && npm run build --prefix ../client",
     "front": "npm run dev --prefix ../client"

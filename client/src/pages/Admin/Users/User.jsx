@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@/lib/axios';
 import { toast } from 'react-toastify';
 import { toTitleCase } from '../../../../shared/pipes/strFormatting';
+import { useSelector } from 'react-redux';
+import UserOrderHistory from './UserOrderHistory';
 
 // ── Icons ────────────────────────────────────────────────────────────────────
 const EyeIcon = () => (
@@ -103,6 +105,8 @@ const emptyEditForm = { name: '', email: '', number: '', gender: '', role: '', a
 // ── Main Component ────────────────────────────────────────────────────────────
 const UserManagement = () => {
   const navigate = useNavigate();
+  const { user: currentUser } = useSelector((state) => state.auth);
+  const isSuperAdmin = currentUser?.role === 'super-admin';
   const [users, setUsers]               = useState([]);
   const [loading, setLoading]           = useState(true);
   const [roleFilter, setRoleFilter]     = useState('');
@@ -118,6 +122,16 @@ const UserManagement = () => {
   const [editForm, setEditForm]         = useState(emptyEditForm);
   const [editErrors, setEditErrors]     = useState({});
   const [editSaving, setEditSaving]     = useState(false);
+
+  const canManageTarget = (target, action = 'update') => {
+    if (isSuperAdmin) return true;
+    if (target?.role === 'super-admin') return action === 'view';
+    if (
+      target?._id === currentUser?._id &&
+      ['delete', 'block', 'role'].includes(action)
+    ) return false;
+    return currentUser?.role === 'admin';
+  };
 
   useEffect(() => { fetchUsers(); }, []);
 
@@ -351,7 +365,7 @@ const UserManagement = () => {
                       <RoleBadge role={user.role} />
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap text-gray-700 font-medium">
-                      {user.orders?.length ?? 0}
+                      {user.orderCount ?? 0}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap">
                       <StatusBadge blocked={user.blocked} />
@@ -368,20 +382,24 @@ const UserManagement = () => {
                         >
                           <EyeIcon />
                         </button>
-                        <button
-                          title="Edit user"
-                          onClick={() => handleOpenEdit(user)}
-                          className="p-2 rounded-lg text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                        >
-                          <PencilIcon />
-                        </button>
-                        <button
-                          title="Delete user"
-                          onClick={() => setConfirmDelete(user._id)}
-                          className="p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors"
-                        >
-                          <TrashIcon />
-                        </button>
+                        {canManageTarget(user, 'update') && (
+                          <button
+                            title="Edit user"
+                            onClick={() => handleOpenEdit(user)}
+                            className="p-2 rounded-lg text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                          >
+                            <PencilIcon />
+                          </button>
+                        )}
+                        {canManageTarget(user, 'delete') && (
+                          <button
+                            title="Delete user"
+                            onClick={() => setConfirmDelete(user._id)}
+                            className="p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors"
+                          >
+                            <TrashIcon />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -420,7 +438,7 @@ const UserManagement = () => {
         <div className="fixed inset-0 z-50 flex">
           <div className="flex-1 bg-black/40 backdrop-blur-sm" onClick={() => setDrawer(null)} />
 
-          <div className="w-[420px] bg-white h-full shadow-2xl flex flex-col overflow-hidden">
+          <div className="w-full sm:w-[420px] bg-white h-full shadow-2xl flex flex-col overflow-hidden">
             {/* Panel header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/60">
               <div>
@@ -446,7 +464,7 @@ const UserManagement = () => {
                   <Row label="Phone"   value={drawer.number || '—'} />
                   <Row label="Gender"  value={toTitleCase(drawer.gender) || '—'} />
                   <Row label="Joined"  value={formatDate(drawer.createdAt)} />
-                  <Row label="Orders"  value={<span className="font-bold text-gray-900">{drawer.orders?.length ?? 0}</span>} />
+                  <Row label="Orders"  value={<span className="font-bold text-gray-900">{drawer.orderCount ?? 0}</span>} />
                   <Row
                     label="Status"
                     value={<StatusBadge blocked={drawer.blocked} />}
@@ -467,46 +485,55 @@ const UserManagement = () => {
                 </section>
               )}
 
-              {/* Block / Unblock */}
-              <section>
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">Account Control</h4>
-                <button
-                  onClick={() => handleToggleBlock(drawer._id, drawer.blocked)}
-                  disabled={blocking}
-                  className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 font-semibold text-sm rounded-lg transition-colors border disabled:opacity-50 ${
-                    drawer.blocked === 'true'
-                      ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-100'
-                      : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-100'
-                  }`}
-                >
-                  {blocking ? (
-                    <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                  ) : drawer.blocked === 'true' ? (
-                    <><UnlockIcon /> Unblock User</>
-                  ) : (
-                    <><LockIcon /> Block User</>
-                  )}
-                </button>
-              </section>
+              {canManageTarget(drawer, 'block') && (
+                <section>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">Account Control</h4>
+                  <button
+                    onClick={() => handleToggleBlock(drawer._id, drawer.blocked)}
+                    disabled={blocking}
+                    className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 font-semibold text-sm rounded-lg transition-colors border disabled:opacity-50 ${
+                      drawer.blocked === 'true'
+                        ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-100'
+                        : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-100'
+                    }`}
+                  >
+                    {blocking ? (
+                      <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                    ) : drawer.blocked === 'true' ? (
+                      <><UnlockIcon /> Unblock User</>
+                    ) : (
+                      <><LockIcon /> Block User</>
+                    )}
+                  </button>
+                </section>
+              )}
+
+              <UserOrderHistory userId={drawer._id} />
             </div>
 
             {/* Panel footer — edit / delete */}
-            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50/60 flex gap-3">
-              <button
-                onClick={() => handleOpenEdit(drawer)}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-semibold text-sm rounded-lg transition-colors border border-indigo-100"
-              >
-                <PencilIcon />
-                Edit user
-              </button>
-              <button
-                onClick={() => setConfirmDelete(drawer._id)}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-sm rounded-lg transition-colors border border-red-100"
-              >
-                <TrashIcon />
-                Delete
-              </button>
-            </div>
+            {(canManageTarget(drawer, 'update') || canManageTarget(drawer, 'delete')) && (
+              <div className="px-6 py-4 border-t border-gray-100 bg-gray-50/60 flex gap-3">
+                {canManageTarget(drawer, 'update') && (
+                  <button
+                    onClick={() => handleOpenEdit(drawer)}
+                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-semibold text-sm rounded-lg transition-colors border border-indigo-100"
+                  >
+                    <PencilIcon />
+                    Edit user
+                  </button>
+                )}
+                {canManageTarget(drawer, 'delete') && (
+                  <button
+                    onClick={() => setConfirmDelete(drawer._id)}
+                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-sm rounded-lg transition-colors border border-red-100"
+                  >
+                    <TrashIcon />
+                    Delete
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -572,8 +599,10 @@ const UserManagement = () => {
                   </EditSelect>
                 </EditField>
                 <EditField label="Role" required error={editErrors.role}>
-                  <EditSelect name="role" value={editForm.role} onChange={handleEditChange} error={editErrors.role}>
-                    {EDIT_ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  <EditSelect name="role" value={editForm.role} onChange={handleEditChange} error={editErrors.role} disabled={!canManageTarget(editUser, 'role')}>
+                    {EDIT_ROLE_OPTIONS
+                      .filter((role) => isSuperAdmin || role.value !== 'super-admin')
+                      .map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                   </EditSelect>
                 </EditField>
                 <EditField label="Pincode">

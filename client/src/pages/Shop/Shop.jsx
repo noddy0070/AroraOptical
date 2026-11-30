@@ -354,7 +354,7 @@ export default function Shop({category, audience}) {
 
     return (
         <div className=''>
-            <div className='relative w-full h-[100vw] md:h-[25.25vw]'>
+            <div className='relative w-full  md:h-[25.25vw]'>
                 <img 
                     alt='Shop Banner'
                     loading="eager"
@@ -363,7 +363,7 @@ export default function Shop({category, audience}) {
                     className='relative hide-scrollbar w-full  object-cover clickable'
                     src={shopBanner1}
                 />
-                <IconButton className='absolute right-[4vw] md:right-[4vw] top-[3vw] md:top-[3vw]' btnSizePhone={12} paddingPhone={1} iconWidthPhone={20} btnSize={3.0625} padding={.85} iconWidth={2.1875}/>
+                <IconButton className='absolute right-[4vw] md:right-[4vw] top-[3vw] md:top-[3vw]' btnSizePhone={6} paddingPhone={1} iconWidthPhone={14} btnSize={3.0625} padding={.85} iconWidth={2.1875}/>
             </div>
             <h3 className='text-h3TextPhone md:text-h3Text font-dyeLine font-bold leading-[120%] text-center py-[6vw] md:py-[4vw] px-[5vw] md:px-0'>
                 {audience==='Everyone' || audience==='Men' || audience==='Women' || audience==='Kids' ? 

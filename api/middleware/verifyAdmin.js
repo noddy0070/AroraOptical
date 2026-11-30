@@ -1,6 +1,5 @@
 import User from "../models/user.model.js";
-
-const ADMIN_ROLES = ['admin', 'super-admin', 'product-manager'];
+import { ADMIN_ROLES } from "../utils/roles.js";
 
 const verifyAdmin = async (req, res, next) => {
   try {

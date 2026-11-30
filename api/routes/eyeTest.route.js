@@ -1,6 +1,6 @@
 import express from 'express';
 import { authMiddleware } from '../middleware/auth.js';
-// import { verifyAdmin } from '../middleware/verifyAdmin.js';
+import { authorize } from '../middleware/authorize.js';
 import {
   getAvailableTimeSlots,
   bookEyeTest,
@@ -23,7 +23,7 @@ router.get('/details/:id' , authMiddleware, getEyeTestDetails);
 router.put('/cancel/:id', authMiddleware, cancelEyeTest);
 
 // Admin routes
-router.get('/all',authMiddleware,  getAllEyeTests);
-router.put('/status/:id',authMiddleware, updateEyeTestStatus);
+router.get('/all',authMiddleware, authorize('admin', 'super-admin'), getAllEyeTests);
+router.put('/status/:id',authMiddleware, authorize('admin', 'super-admin'), updateEyeTestStatus);
 
 export default router; 

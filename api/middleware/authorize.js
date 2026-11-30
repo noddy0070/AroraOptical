@@ -1,4 +1,5 @@
 import User from "../models/user.model.js";
+import { isValidRole } from "../utils/roles.js";
 
 /**
  * Role-based authorization middleware factory.
@@ -21,13 +22,13 @@ export const authorize = (...allowedRoles) => async (req, res, next) => {
         .json({ success: false, message: "Authentication required" });
     }
 
-    if (!allowedRoles.includes(user.role)) {
+    if (!isValidRole(user.role) || !allowedRoles.includes(user.role)) {
       console.warn(
         `[RBAC] 403 – role '${user.role}' denied on ${req.method} ${req.path} (allowed: ${allowedRoles.join(', ')})`
       );
       return res.status(403).json({
         success: false,
-        message: `Access denied. This action requires: ${allowedRoles.filter(r => r !== 'admin').join(' or ')}`,
+        message: `Access denied. This action requires: ${allowedRoles.join(' or ')}`,
       });
     }
 

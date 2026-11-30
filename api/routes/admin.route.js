@@ -28,24 +28,25 @@ import { getAdminStats, getNotifications, markNotificationsRead, deleteNotificat
 import { authMiddleware } from "../middleware/auth.js";
 import { verifyAdmin } from "../middleware/verifyAdmin.js";
 import { authorize } from "../middleware/authorize.js";
+import { ADMIN_ROLES, USER_MANAGER_ROLES } from "../utils/roles.js";
+import { getUserOrderHistory } from "../controllers/order.controller.js";
 
 const router = express.Router();
 
 // Roles that can manage products and attributes (all admin roles)
-const anyAdmin = ['admin', 'super-admin', 'product-manager'];
-// Roles that can manage users, orders, policies, and settings (super-admin only)
-const superAdminOnly = ['admin', 'super-admin'];
+const anyAdmin = ADMIN_ROLES;
+const userManagers = USER_MANAGER_ROLES;
 
-// ── Dashboard Stats (super-admin only) ──────────────────────────────────────
-router.get("/stats", authMiddleware, authorize(...superAdminOnly), getAdminStats);
+// ── Dashboard Stats ──────────────────────────────────────────────────────────
+router.get("/stats", authMiddleware, authorize(...userManagers), getAdminStats);
 
-// ── Notifications (super-admin only) ────────────────────────────────────────
-router.get("/notifications",            authMiddleware, authorize(...superAdminOnly), getNotifications);
-router.put("/notifications/mark-read",  authMiddleware, authorize(...superAdminOnly), markNotificationsRead);
-router.delete("/notifications",         authMiddleware, authorize(...superAdminOnly), deleteAllNotifications);
-router.delete("/notifications/:id",     authMiddleware, authorize(...superAdminOnly), deleteNotification);
+// ── Notifications ────────────────────────────────────────────────────────────
+router.get("/notifications",            authMiddleware, authorize(...userManagers), getNotifications);
+router.put("/notifications/mark-read",  authMiddleware, authorize(...userManagers), markNotificationsRead);
+router.delete("/notifications",         authMiddleware, authorize(...userManagers), deleteAllNotifications);
+router.delete("/notifications/:id",     authMiddleware, authorize(...userManagers), deleteNotification);
 
-// ── Products (product-manager + super-admin) ────────────────────────────────
+// ── Products ─────────────────────────────────────────────────────────────────
 router.post("/add-product",              authMiddleware, authorize(...anyAdmin), addProduct);
 router.post("/bulk-add-products",        authMiddleware, authorize(...anyAdmin), bulkAddProducts);
 router.delete("/delete-product/:id",     authMiddleware, authorize(...anyAdmin), deleteProduct);
@@ -55,24 +56,25 @@ router.get("/get-single-product/:attributeId", authMiddleware, authorize(...anyA
 router.post("/get-products-color",       authMiddleware, authorize(...anyAdmin), getProductsColor);
 router.get("/get-accessories",           authMiddleware, authorize(...anyAdmin), getAccessories);
 
-// ── Attributes (product-manager + super-admin) ──────────────────────────────
+// ── Attributes ───────────────────────────────────────────────────────────────
 router.post("/add-attributes",           authMiddleware, authorize(...anyAdmin), addAttributes);
 router.post("/edit-attributes",          authMiddleware, authorize(...anyAdmin), addProduct);
 router.get("/get-attributes",            authMiddleware, authorize(...anyAdmin), getAttributes);
 router.delete("/delete-attributes/:attributeId", authMiddleware, authorize(...anyAdmin), deleteAttribute);
 router.put("/edit-attributes",           authMiddleware, authorize(...anyAdmin), editAttribute);
 
-// ── User Management (super-admin only) ──────────────────────────────────────
-router.get("/get-users",                 authMiddleware, authorize(...superAdminOnly), getUsers);
-router.post("/add-user",                 authMiddleware, authorize(...superAdminOnly), addUser);
-router.get("/get-user/:id",              authMiddleware, authorize(...superAdminOnly), getUser);
-router.post("/toggle-block-user/:id",    authMiddleware, authorize(...superAdminOnly), toggleBlockUser);
-router.put("/update-user/:id",           authMiddleware, authorize(...superAdminOnly), adminUpdateUser);
-router.delete("/delete-user/:id",        authMiddleware, authorize(...superAdminOnly), deleteUser);
+// ── User Management ──────────────────────────────────────────────────────────
+router.get("/get-users",                 authMiddleware, authorize(...userManagers), getUsers);
+router.post("/add-user",                 authMiddleware, authorize(...userManagers), addUser);
+router.get("/get-user/:id",              authMiddleware, authorize(...userManagers), getUser);
+router.post("/toggle-block-user/:id",    authMiddleware, authorize(...userManagers), toggleBlockUser);
+router.put("/update-user/:id",           authMiddleware, authorize(...userManagers), adminUpdateUser);
+router.delete("/delete-user/:id",        authMiddleware, authorize(...userManagers), deleteUser);
+router.get("/users/:userId/orders",      authMiddleware, authorize(...userManagers), getUserOrderHistory);
 
-// ── Policies (super-admin only) ─────────────────────────────────────────────
-router.post("/add-cancellation-policy",  authMiddleware, authorize(...superAdminOnly), addPolicy);
-router.post("/update-policy/:id",        authMiddleware, authorize(...superAdminOnly), updatePolicy);
+// ── Policies ─────────────────────────────────────────────────────────────────
+router.post("/add-cancellation-policy",  authMiddleware, authorize(...userManagers), addPolicy);
+router.post("/update-policy/:id",        authMiddleware, authorize(...userManagers), updatePolicy);
 router.get("/get-policy/:id",            authMiddleware, verifyAdmin, getPolicy);
 
 export default router;
