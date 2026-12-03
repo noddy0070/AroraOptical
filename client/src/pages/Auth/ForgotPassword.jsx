@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '@/lib/axios';
 import LoginImg from '../../assets/images/LoginImg.png';
+import AuthBanner from '../../assets/images/authBanner.webp'
 import { TransitionLink } from '../../Routes/TransitionLink';
 
 export default function ForgotPassword() {
@@ -109,7 +110,7 @@ export default function ForgotPassword() {
         </div>
       </div>
       <div className="w-[44.625vw] max-w-[714px] hidden md:block h-auto rounded-[1.25vw] overflow-hidden">
-        <img className="h-full w-full" src={LoginImg} alt="Forgot password illustration" />
+        <img className="h-full w-full" src={AuthBanner} alt="Forgot password illustration" />
       </div>
     </div>
   );

@@ -126,7 +126,7 @@ const prescriptionSchema = new mongoose.Schema({
   
   // Pupillary Distance (PD) measurements
   pupillaryDistance: {
-    // Main PD (single value or average)
+    // Total PD (single value or average)
     main: {
       type: String,
       required: false,

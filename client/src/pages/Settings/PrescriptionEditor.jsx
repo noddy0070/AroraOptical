@@ -176,7 +176,7 @@ export default function PrescriptionEditor({ prescription, onClose, onSaved }) {
           <div>
             <h4 className="mb-2 font-semibold text-gray-800">Pupillary distance (PD)</h4>
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className="space-y-1 text-sm text-gray-700">Main PD<input className={inputClass} value={form.pupillaryDistance.main ?? ''} onChange={(e) => setPdField('main', e.target.value)} /></label>
+              <label className="space-y-1 text-sm text-gray-700">Total PD<input className={inputClass} value={form.pupillaryDistance.main ?? ''} onChange={(e) => setPdField('main', e.target.value)} /></label>
               <label className="space-y-1 text-sm text-gray-700">
                 Left PD
                 <select className={inputClass} value={form.pupillaryDistance.left ?? ''} onChange={(e) => setPdField('left', e.target.value)}>
