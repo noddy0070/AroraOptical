@@ -1,4 +1,4 @@
-import shopBanner1 from '../../assets/images/banners/shop-banner-1.png'
+import shopBanner1 from '../assets/images/banners/shop-banner-1.png'
 import { IconButton, TitleButton } from '../components/button'
 import { TransitionLink } from '@/Routes/TransitionLink'
 import { blogs } from '../data/blogs'
