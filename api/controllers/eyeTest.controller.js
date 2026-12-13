@@ -8,6 +8,33 @@ const formatTo12Hour = (hour, minute) => {
 };
 
 const CAPACITY_PER_SLOT = 4;
+const parseCalendarDate = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  return date;
+};
+
+const getCalendarWeekday = (value) => {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  }
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.getDay();
+};
 
 // Get available time slots for a specific date
 export const getAvailableTimeSlots = async (req, res, next) => {
@@ -17,6 +44,9 @@ export const getAvailableTimeSlots = async (req, res, next) => {
 
     if (Number.isNaN(selectedDate.getTime())) {
       return res.status(400).json({ message: 'Invalid date' });
+    }
+    if (getCalendarWeekday(date) === 2) {
+      return res.status(200).json([]);
     }
     
     // Define store hours (9 AM to 6 PM)
@@ -87,9 +117,18 @@ export const bookEyeTest = async (req, res, next) => {
     const details = req.body.data;
     console.log('details',details);
 
-    const requestedDate = new Date(details?.testDate);
+    const localDate = details?.testDateLocal
+      ? parseCalendarDate(details.testDateLocal)
+      : null;
+    const requestedDate = localDate || new Date(details?.testDate);
     if (Number.isNaN(requestedDate.getTime())) {
       return res.status(400).json({ message: 'Invalid test date' });
+    }
+    if (details?.testDateLocal && !localDate) {
+      return res.status(400).json({ message: 'Invalid test date' });
+    }
+    if (requestedDate.getUTCDay() === 2) {
+      return res.status(400).json({ message: 'The shop is closed on Tuesday' });
     }
     if (!details?.timeSlot) {
       return res.status(400).json({ message: 'Time slot is required' });
@@ -113,8 +152,10 @@ export const bookEyeTest = async (req, res, next) => {
     }
     console.log('here3')
     // Create new booking
+    const bookingDetails = { ...details };
+    delete bookingDetails.testDateLocal;
     const eyeTest = await EyeTest.create({
-      ...details,
+      ...bookingDetails,
       testDate: requestedDate,
     });
 

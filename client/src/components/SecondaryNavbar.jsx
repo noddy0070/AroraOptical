@@ -301,7 +301,7 @@ export default function SecondaryNavbar() {
               <button 
                 onMouseEnter={() => handleDropdownEnter('shop')}
                 onMouseLeave={handleDropdownLeave}
-                className="pr-[1vw] text-regularText py-[1vw] focus:outline-none hover:underline hover:text-gray-500"
+                className="pr-[1vw] text-regularText py-[1vw] focus:outline-none hover:underline hover:text-gray-500 transtion-all duration-300"
               >
 
                 Shop
@@ -316,22 +316,27 @@ export default function SecondaryNavbar() {
               Smart Glasses
             </button> */}
 
-            <button className="text-regularText px-[1vw] focus:outline-none hover:text-gray-500">
+            <button className="text-regularText px-[1vw] focus:outline-none hover:text-gray-500 transtion-all duration-300">
             <TransitionLink to="/eye-test">
               Free Eye Test
               </TransitionLink>
 
             </button>
 
-            <button className="text-regularText px-[1vw] focus:outline-none hover:text-gray-500">
+            <button className="text-regularText px-[1vw] focus:outline-none hover:text-gray-500 transtion-all duration-300">
             <TransitionLink to="/blog">
               Blog
             </TransitionLink>
             </button>
 
-            <button className="text-regularText px-[1vw] focus:outline-none hover:text-gray-500">
+            <button className="text-regularText px-[1vw] focus:outline-none hover:text-gray-500 transtion-all duration-300">
             <TransitionLink to="/about-us">
               About Us
+            </TransitionLink>
+            </button>
+            <button className="text-regularText px-[1vw] focus:outline-none hover:text-gray-500 transtion-all duration-300">
+             <TransitionLink to="/contact-us">
+              Contact Us
             </TransitionLink>
             </button>
           </div>

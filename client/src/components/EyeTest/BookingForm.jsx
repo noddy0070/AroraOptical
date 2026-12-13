@@ -119,6 +119,10 @@ const BookingForm = () => {
     e.preventDefault();
     if (loading) return;
     if (!formData.testDate)  { toast.error('Please select a date'); return; }
+    if (new Date(formData.testDate).getDay() === 2) {
+      toast.error('The shop is closed on Tuesday');
+      return;
+    }
     if (!formData.timeSlot)  { toast.error('Please select a time slot'); return; }
     if (isSelectedSlotFull)  { toast.error('This time slot is fully booked'); return; }
 
@@ -126,10 +130,15 @@ const BookingForm = () => {
     try {
       const selectedSlot = availableSlots.find((s) => s.value === formData.timeSlot);
       if (!selectedSlot) throw new Error('Invalid time slot selected');
+      const testDateLocal = [
+        formData.testDate.getFullYear(),
+        String(formData.testDate.getMonth() + 1).padStart(2, '0'),
+        String(formData.testDate.getDate()).padStart(2, '0'),
+      ].join('-');
 
       const response = await api.post(
         '/api/eye-test/book',
-        { data: { ...formData, timeSlot: selectedSlot.value } },
+        { data: { ...formData, testDateLocal, timeSlot: selectedSlot.value } },
         { headers: { 'Content-Type': 'application/json' } }
       );
 

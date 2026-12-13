@@ -104,7 +104,8 @@ export default function CalendarComponent({formData, setFormData}) {
       for (let i = 0; i < 7; i++) {
         // Create a copy of the day to avoid mutation issues
         const currentDay = new Date(day);
-        const isDisabled = isBefore(currentDay, today) || isAfter(currentDay, maxDate);
+        const isTuesday = currentDay.getDay() === 2;
+        const isDisabled = isBefore(currentDay, today) || isAfter(currentDay, maxDate) || isTuesday;
         const isNotCurrentMonth = currentDay.getMonth() !== currentMonth.getMonth();
         const isSelected = selectedDate && format(currentDay, 'yyyy-MM-dd') === format(selectedDate, 'yyyy-MM-dd');
         const isToday = isSameDay(currentDay, today);
@@ -113,12 +114,13 @@ export default function CalendarComponent({formData, setFormData}) {
         days.push(
           <div
             key={currentDay.getTime()}
-            className={`text-center size-6 text-[11px] cursor-pointer flex items-center justify-center rounded-full mb-1
+            className={`text-center size-6 text-[11px]  flex items-center justify-center rounded-full mb-1
               transition-all duration-200
-              ${isDisabled || isNotCurrentMonth ? 'text-gray-300 cursor-not-allowed' : 'text-[#263238]'}
-              ${isAvailableDay && !isSelected ? 'bg-[rgba(04,43,43,0.08)] ring-1 ring-[rgba(04,43,43,0.25)] hover:bg-[rgba(04,43,43,0.14)]' : ''}
-              ${isToday && !isSelected ? 'ring-2 ring-[rgba(04,43,43,0.85)]' : ''}
-              ${isSelected ? 'bg-[rgba(04,43,43,1)] text-white font-bold ring-2 ring-[rgba(04,43,43,1)]' : ''}
+              ${isDisabled || isNotCurrentMonth ? 'text-gray-300 ' : 'text-[#263238]'}
+              ${isTuesday && !isNotCurrentMonth ? ' decoration-gray-400' : ''}
+              ${isAvailableDay && !isSelected ? 'bg-[rgba(04,43,43,0.08)] ring-1 ring-[rgba(04,43,43,0.25)] hover:bg-[rgba(04,43,43,0.14)] cursor-pointer' : ''}
+              ${isToday && !isSelected ? 'ring-2 ring-[rgba(04,43,43,0.85)] cursor-pointer' : ''}
+              ${isSelected ? 'bg-[rgba(04,43,43,1)] text-white font-bold ring-2 ring-[rgba(04,43,43,1)] cursor-pointer' : ''} 
             `}
             onClick={() => {
               if (!isDisabled && !isNotCurrentMonth) {
@@ -156,6 +158,10 @@ export default function CalendarComponent({formData, setFormData}) {
         <div className="flex items-center gap-1.5">
           <span className="inline-block w-3 h-3 rounded-full bg-[rgba(04,43,43,1)]" />
           <span>Selected</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="inline-block w-3 h-3 rounded-full bg-gray-100 text-gray-300 line-through" />
+          <span>Tuesday (Closed)</span>
         </div>
       </div>
       {renderHeader()}
