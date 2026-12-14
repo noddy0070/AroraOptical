@@ -1,6 +1,7 @@
 import Product from "../models/product.model.js";
 import Review from "../models/review.model.js";
 import mongoose from "mongoose";
+import { onProductDeleted, onProductsChanged } from "../services/merchantSyncService.js";
 import * as XLSX from "xlsx";
 
 export const addProduct = async (req, res, next) => {
@@ -49,6 +50,7 @@ export const addProduct = async (req, res, next) => {
 
   try {
     await newProduct.save();
+    await onProductsChanged(newProduct._id);
     res.status(201).json("Product created successfully");
   } catch (error) {
     next(error);
@@ -208,6 +210,7 @@ export const updateProduct=async (req,res)=>{
                modelName,modelTitle,modelCode,brand,isSellable,category,gender,description,price,taxRate,discount,hashtags,images,size,stock,lensAttributes,frameAttributes,generalAttributes,rx
             }},{new:true}
         )
+        await onProductsChanged(updatedProduct?._id);
         res.status(200).json({success:true,message:updatedProduct});
     }catch(error){
         console.log(error.message);
@@ -224,6 +227,7 @@ export const deleteProduct = async (req, res, next) => {
       return res.status(404).json({ message: 'Product not found' });
     }
 
+    await onProductDeleted(deletedProduct._id);
     res.status(200).json({ message: 'Product deleted successfully' });
   } catch (error) {
     next(error);
@@ -442,6 +446,7 @@ export const bulkAddProducts = async (req, res) => {
     }));
 
     const inserted = await Product.insertMany(productsToInsert);
+    await onProductsChanged(inserted.map((p) => p._id));
 
     return res.status(201).json({
       success: true,

@@ -15,6 +15,7 @@ import eyeTestRouter from './routes/eyeTest.route.js';
 import orderRouter from './routes/order.route.js';
 import productRouter from './routes/product.route.js';
 import policyPublicRouter from './routes/policy.route.js';
+import googleMerchantRouter from './routes/googleMerchant.route.js';
 import cors from 'cors';
 import bodyParser from 'body-parser';
 import cookieParser from 'cookie-parser';
@@ -104,6 +105,7 @@ app.use('/api/eye-test', eyeTestRouter); // Eye test booking
 app.use('/api/order', orderRouter);    // Order management
 app.use('/api/product', productRouter); // Product management and search
 app.use('/api/policy', policyPublicRouter); // Public read-only policy access
+app.use('/api/merchant', googleMerchantRouter); // Google Merchant Center sync (admin)
 
 // ========== ERROR HANDLER ==========
 // Centralized error handler for all API errors

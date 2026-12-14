@@ -5,6 +5,7 @@ import Notification from '../models/notification.model.js';
 import mongoose from 'mongoose';
 import { parsePagination } from '../utils/pagination.js';
 import * as delhiveryAPI from '../utils/delhivery.js';
+import { onProductsChanged } from '../services/merchantSyncService.js';
 
 import dotenv from 'dotenv';
 import crypto from 'crypto';
@@ -836,6 +837,7 @@ const reduceStockForOrder = async (products) => {
       product.stock[sizeIndex] = Math.max(0, current - item.quantity);
       product.markModified('stock');
       await product.save();
+      await onProductsChanged(product._id);
     } catch (err) {
       console.error('[Stock] Failed to reduce stock for product', item.productId, ':', err.message);
     }
