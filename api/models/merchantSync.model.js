@@ -10,6 +10,7 @@ const merchantSyncSchema = new mongoose.Schema(
     status: { type: String, enum: SYNC_STATUSES, default: 'Pending', index: true },
     listed: { type: Boolean, default: false }, // true while Merchant Center holds the offer
     excluded: { type: Boolean, default: false }, // removed by an admin; bulk sync must not re-add it
+    registeredAt: Date, // first successful registration
     lastAttemptAt: Date,
     lastSuccessAt: Date,
     errorCode: String,

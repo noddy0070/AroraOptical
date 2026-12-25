@@ -10,6 +10,7 @@ const HTTP_BY_CODE = {
   PRODUCT_NOT_FOUND: 404,
   NOT_SYNCED: 404,
   INVALID_PRODUCT: 422,
+  IN_PROGRESS: 409,
   VALIDATION: 422,
   CONFLICT: 409,
   QUOTA_EXCEEDED: 429,
@@ -53,6 +54,24 @@ export const removeOne = handle(async (req) => ({
   result: await sync.removeProduct(requireId(req.params.id), { exclude: true }),
 }));
 
+const MAX_SELECTED = 50;
+
+export const syncSelected = handle(async (req) => {
+  const { productIds, force } = req.body || {};
+  if (!Array.isArray(productIds) || productIds.length === 0 || productIds.length > MAX_SELECTED) {
+    throw badRequest(`productIds must be a list of 1 to ${MAX_SELECTED} product IDs`);
+  }
+  productIds.forEach((id) => requireId(id));
+  return sync.syncProducts(productIds, { force: force === true });
+});
+
+export const listProducts = handle(async (req) => {
+  const { state, search } = req.query;
+  if (state && !sync.MERCHANT_STATES.includes(state)) throw badRequest(`state must be one of: ${sync.MERCHANT_STATES.join(', ')}`);
+  const { page, limit } = parsePagination(req.query.page, req.query.limit) || { page: 1, limit: 20 };
+  return sync.listProductsWithState({ state, search: String(search || '').trim().slice(0, 100), page, limit });
+});
+
 // An explicit limit or all:true is required, so the whole catalogue is never sent by accident.
 export const syncAll = handle(async (req) => {
   const { limit, all, force, dryRun } = req.body || {};
@@ -65,7 +84,7 @@ export const syncAll = handle(async (req) => {
 export const getStatus = handle(async (req) => {
   const { status } = req.query;
   if (status && !SYNC_STATUSES.includes(status)) throw badRequest(`status must be one of: ${SYNC_STATUSES.join(', ')}`);
-  const { page, limit } = parsePagination(req.query);
+  const { page, limit } = parsePagination(req.query.page, req.query.limit) || { page: 1, limit: 50 };
   return sync.getSyncOverview({ status, page, limit });
 });
 

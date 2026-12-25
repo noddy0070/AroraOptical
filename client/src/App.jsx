@@ -50,6 +50,7 @@ import Products from "./pages/Admin/Products/Products.jsx";
 import AddProduct from "./pages/Admin/Products/AddProduct.jsx";
 import EditProduct from "./pages/Admin/Products/EditProduct.jsx";
 import BulkUploadProducts from "./pages/Admin/Products/BulkUploadProducts.jsx";
+import GoogleMerchant from "./pages/Admin/Products/GoogleMerchant.jsx";
 
 // ========== ADMIN - ORDER MANAGEMENT ==========
 import Shopping from "./pages/Admin/Shopping.jsx";
@@ -546,6 +547,15 @@ export default function App() {
             }
           />
           
+          <Route
+            path="google-merchant"
+            element={
+              <Page title="Arora Opticals Admin | Google Merchant">
+                <GoogleMerchant />
+              </Page>
+            }
+          />
+
           {/* Order Management */}
           <Route
             path="orders"

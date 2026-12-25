@@ -104,6 +104,7 @@ const execute = async (productId, record, step) => {
     status: 'Synced', // submitted and accepted; approval is checked separately
     listed: true,
     excluded: false,
+    ...(!record?.listed && { registeredAt: now }),
     lastAttemptAt: now,
     lastSuccessAt: now,
     errorCode: null,
@@ -118,17 +119,55 @@ const execute = async (productId, record, step) => {
   return result(productId, action, { merchantProductName: response.name, warnings: step.mapped.warnings });
 };
 
+// One request per product at a time, so a double click or two admins cannot race.
+// In-memory, so it covers a single server process (the app runs as one).
+const inFlight = new Set();
+
 export const syncProduct = async (productId, { force = false, explicit = true } = {}) => {
-  const config = getMerchantConfig();
-  const [product, record] = await Promise.all([
-    Product.findById(productId).lean(),
-    MerchantSync.findOne({ productId }).lean(),
-  ]);
-  if (!product) {
-    if (record?.listed) return removeProduct(productId);
-    throw new MerchantError('PRODUCT_NOT_FOUND', 'Product not found');
+  const key = String(productId);
+  if (inFlight.has(key)) {
+    throw new MerchantError('IN_PROGRESS', 'This product is already being registered. Try again in a moment.');
   }
-  return execute(productId, record, plan(product, record, config, { force, explicit }));
+  inFlight.add(key);
+  try {
+    const config = getMerchantConfig();
+    const [product, record] = await Promise.all([
+      Product.findById(productId).lean(),
+      MerchantSync.findOne({ productId }).lean(),
+    ]);
+    if (!product) {
+      if (record?.listed) return await removeProduct(productId);
+      throw new MerchantError('PRODUCT_NOT_FOUND', 'Product not found');
+    }
+    return await execute(productId, record, plan(product, record, config, { force, explicit }));
+  } finally {
+    inFlight.delete(key);
+  }
+};
+
+// Registers the chosen products one by one. A failed product never stops the rest;
+// only an error that would fail every product (credentials, quota) ends the run.
+export const syncProducts = async (productIds, { force = false } = {}) => {
+  const summary = { processed: 0, succeeded: 0, failed: 0, skipped: 0, aborted: null, results: [] };
+  for (const productId of [...new Set(productIds.map(String))]) {
+    if (summary.aborted) {
+      summary.results.push(result(productId, 'not_attempted', { error: summary.aborted }));
+      continue;
+    }
+    summary.processed += 1;
+    try {
+      const outcome = await syncProduct(productId, { force });
+      summary[outcome.action === 'skipped' ? 'skipped' : 'succeeded'] += 1;
+      summary.results.push(outcome);
+    } catch (error) {
+      summary.failed += 1;
+      summary.results.push(result(productId, 'failed', { code: error.code || 'UNKNOWN', error: error.message }));
+      if (error.fatal) summary.aborted = error.message;
+    }
+    await sleep(PAUSE_MS);
+  }
+  log('selected_sync_finished', { processed: summary.processed, succeeded: summary.succeeded, failed: summary.failed });
+  return summary;
 };
 
 // limit counts products that need work, so repeated runs move through the catalogue.
@@ -216,6 +255,67 @@ export const refreshGoogleStatus = async (productId) => {
   };
   await MerchantSync.updateOne({ productId }, { $set: { googleStatus } });
   return { productId: String(productId), processed: true, ...googleStatus };
+};
+
+export const MERCHANT_STATES = ['Not Registered', 'Registered', 'Pending', 'Failed'];
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// One page of products with their Merchant state, for the Google Merchant admin page.
+// The state is worked out in the database so filters and counts cover the whole catalogue.
+export const listProductsWithState = async ({ state, search, page = 1, limit = 20 } = {}) => {
+  const match = {};
+  if (search) {
+    const re = new RegExp(escapeRegex(search), 'i');
+    match.$or = ['modelName', 'modelTitle', 'modelCode', 'brand'].map((f) => ({ [f]: re }));
+  }
+  const [out] = await Product.aggregate([
+    { $match: match },
+    { $lookup: { from: MerchantSync.collection.name, localField: '_id', foreignField: 'productId', as: 'merchant' } },
+    { $addFields: { merchant: { $first: '$merchant' } } },
+    {
+      $addFields: {
+        merchantState: {
+          $switch: {
+            branches: [
+              { case: { $eq: ['$merchant.status', 'Failed'] }, then: 'Failed' },
+              { case: { $eq: ['$merchant.listed', true] }, then: 'Registered' },
+              { case: { $eq: ['$merchant.status', 'Pending'] }, then: 'Pending' },
+            ],
+            default: 'Not Registered',
+          },
+        },
+      },
+    },
+    {
+      $facet: {
+        counts: [{ $group: { _id: '$merchantState', count: { $sum: 1 } } }],
+        total: [...(state ? [{ $match: { merchantState: state } }] : []), { $count: 'n' }],
+        items: [
+          ...(state ? [{ $match: { merchantState: state } }] : []),
+          { $sort: { _id: -1 } },
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          {
+            $project: {
+              modelName: 1, modelTitle: 1, modelCode: 1, brand: 1, category: 1, price: 1, isSellable: 1,
+              image: { $first: '$images' },
+              merchantState: 1,
+              'merchant.status': 1, 'merchant.listed': 1, 'merchant.registeredAt': 1, 'merchant.lastSuccessAt': 1,
+              'merchant.errorCode': 1, 'merchant.errorMessage': 1, 'merchant.warnings': 1, 'merchant.merchantProductName': 1,
+            },
+          },
+        ],
+      },
+    },
+  ]);
+  return {
+    products: out.items,
+    total: out.total[0]?.n || 0,
+    page,
+    limit,
+    counts: Object.fromEntries(MERCHANT_STATES.map((s) => [s, out.counts.find((c) => c._id === s)?.count || 0])),
+  };
 };
 
 export const getSyncOverview = async ({ status, page = 1, limit = 50 } = {}) => {

@@ -16,21 +16,21 @@ import { api } from '@/lib/axios';
 import { logout } from '@/redux/slice/authSlice';
 
 // ── Sidebar data ──────────────────────────────────────────────────────────────
-const ecommerceSection  = [{ id: 'Product List' }, { id: 'Add Product' }, { id: 'Bulk Upload' }];
+const ecommerceSection  = [{ id: 'Product List' }, { id: 'Add Product' }, { id: 'Bulk Upload' }, { id: 'Google Merchant' }];
 const attributesSection = [{ id: 'Attributes' }];
 const userSection       = [{ id: 'User List' }, { id: 'Add User' }];
 const orderSection      = [{ id: 'Order Management' }];
 
 const homeSectionFull = [
   { id: 'Dashboard', path: ['/Admin'],                  icon: DashboardIcon,  subSections: [] },
-  { id: 'Ecommerce', path: ['/Admin/products', '/Admin/add-product', '/Admin/products/bulk-upload'], icon: EcommerceIcon, subSections: ecommerceSection },
+  { id: 'Ecommerce', path: ['/Admin/products', '/Admin/add-product', '/Admin/products/bulk-upload', '/Admin/google-merchant'], icon: EcommerceIcon, subSections: ecommerceSection },
   { id: 'Attributes', path: ['/Admin/attributes'],      icon: AttributesIcon, subSections: attributesSection },
   { id: 'User',       path: ['/Admin/user', '/Admin/add-user'], icon: UserIcon, subSections: userSection },
   { id: 'Order',      path: ['/Admin/order-management'], icon: OrderIcon,     subSections: orderSection },
 ];
 
 const homeSectionPM = [
-  { id: 'Ecommerce',  path: ['/Admin/products', '/Admin/add-product', '/Admin/products/bulk-upload'], icon: EcommerceIcon, subSections: ecommerceSection },
+  { id: 'Ecommerce',  path: ['/Admin/products', '/Admin/add-product', '/Admin/products/bulk-upload', '/Admin/google-merchant'], icon: EcommerceIcon, subSections: ecommerceSection },
   { id: 'Attributes', path: ['/Admin/attributes'],      icon: AttributesIcon, subSections: attributesSection },
 ];
 
@@ -60,6 +60,7 @@ const QUICK_PAGES = [
   { label: 'Product List',     path: '/Admin/products',             hint: 'All products' },
   { label: 'Add Product',      path: '/Admin/add-product',          hint: 'Create new product' },
   { label: 'Bulk Upload',      path: '/Admin/products/bulk-upload', hint: 'Import via Excel' },
+  { label: 'Google Merchant',  path: '/Admin/google-merchant',      hint: 'Register products on Google' },
   { label: 'Attributes',       path: '/Admin/attributes',           hint: 'Manage attributes' },
   { label: 'User List',        path: '/Admin/user',                 hint: 'View customers' },
   { label: 'Add User',         path: '/Admin/add-user',             hint: 'Create user' },

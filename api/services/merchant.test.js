@@ -185,3 +185,70 @@ test('bulk sync stops on a permission error', async (t) => {
   assert.ok(summary.aborted);
   assert.equal(calls.length, 1);
 });
+
+const ids = ['1', '2', '3'].map((n) => id.slice(0, -1) + n);
+
+test('selected registration carries on after one product fails', async (t) => {
+  const { writes } = setup(t, { respond: (options, n) => { if (n === 2) throw apiError(400, 'bad image'); return { name: 'p' }; } });
+  const summary = await sync.syncProducts(ids);
+  assert.equal(summary.succeeded, 2);
+  assert.equal(summary.failed, 1);
+  assert.equal(summary.aborted, null);
+  assert.equal(summary.results[1].code, 'VALIDATION');
+  assert.ok(writes.some((w) => w.status === 'Failed' && /bad image/.test(w.errorMessage)));
+  assert.ok(writes.filter((w) => w.status === 'Synced').every((w) => w.registeredAt instanceof Date));
+});
+
+test('selected registration stops on a credentials error and reports the rest', async (t) => {
+  const { calls } = setup(t, { respond: () => { throw apiError(403); } });
+  const summary = await sync.syncProducts(ids);
+  assert.ok(summary.aborted);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(summary.results.map((r) => r.action), ['failed', 'not_attempted', 'not_attempted']);
+});
+
+test('selected registration ignores repeated ids', async (t) => {
+  const { calls } = setup(t);
+  const summary = await sync.syncProducts([id, id]);
+  assert.equal(summary.processed, 1);
+  assert.equal(calls.length, 1);
+});
+
+test('a product already being registered is refused', async (t) => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { calls } = setup(t, { respond: () => gate.then(() => ({ name: 'p' })) });
+  const first = sync.syncProduct(id);
+  await new Promise((resolve) => setImmediate(resolve));
+  await assert.rejects(sync.syncProduct(id), { code: 'IN_PROGRESS' });
+  release();
+  await first;
+  assert.equal(calls.length, 1);
+  await sync.syncProduct(id); // free again once the first finished
+});
+
+test('registration routes require sign-in and an admin role', async () => {
+  const { default: router } = await import('../routes/googleMerchant.route.js');
+  const names = (path, method) =>
+    router.stack.find((l) => l.route?.path === path && l.route.methods[method]).route.stack.map((s) => s.name);
+  for (const [path, method] of [['/products/sync', 'post'], ['/products/sync-selected', 'post'], ['/products', 'get']]) {
+    const [first, second] = names(path, method);
+    assert.equal(first, 'authMiddleware');
+    assert.ok(second && second !== 'authMiddleware', 'a role check must follow sign-in');
+  }
+});
+
+test('product list is filtered and counted in the database', async (t) => {
+  let pipeline;
+  t.mock.method(Product, 'aggregate', async (p) => {
+    pipeline = p;
+    return [{ items: [], total: [{ n: 3 }], counts: [{ _id: 'Failed', count: 3 }] }];
+  });
+  const out = await sync.listProductsWithState({ state: 'Failed', search: 'ray.ban(', page: 2, limit: 5 });
+  assert.equal(out.total, 3);
+  assert.deepEqual(out.counts, { 'Not Registered': 0, Registered: 0, Pending: 0, Failed: 3 });
+  assert.equal(pipeline[0].$match.$or[0].modelName.test('Ray.Ban('), true);
+  assert.equal(pipeline[0].$match.$or[0].modelName.test('RayXBan('), false); // special characters are escaped
+  const items = pipeline.at(-1).$facet.items;
+  assert.ok(items.some((s) => s.$skip === 5) && items.some((s) => s.$limit === 5));
+});
