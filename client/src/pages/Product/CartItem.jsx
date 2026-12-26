@@ -12,7 +12,7 @@ const lensThicknessMap = {
     "Thick":  "1.59",
 };
 
-const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
+const CartItem = ({ item, limit = 99, busy = false, handleRemoveItem, updateQuantity, setLineQuantity }) => {
     const [prescription, setPrescription] = useState([]);
     const { user } = useSelector(state => state.auth);
 
@@ -51,7 +51,7 @@ const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
                     <div className='flex items-start justify-between gap-[2vw] md:gap-2'>
                         <p className='text-[2.8vw] md:text-xs text-gray-400 font-medium uppercase tracking-wide'>{product.brand}</p>
                         <button
-                            onClick={() => handleRemoveItem(product._id)}
+                            onClick={() => handleRemoveItem(item._id)}
                             className='text-[2.8vw] md:text-xs text-gray-400 hover:text-red-500 transition-colors font-medium flex-shrink-0'
                         >
                             Remove
@@ -82,6 +82,21 @@ const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
                         <p className='text-[2.5vw] md:text-[.65vw] text-gray-500'>Size: <span className='font-medium'>{item.size}</span></p>
                     )}
 
+                    {/* Stock problem found by the server, with the quickest way to fix it */}
+                    {item.stockStatus && item.stockStatus !== 'OK' && (
+                        <div role='alert' className='text-[2.6vw] md:text-xs text-red-600 flex flex-wrap items-center gap-x-[2vw] md:gap-x-2'>
+                            <span className='font-medium'>{item.stockMessage}</span>
+                            {item.stockStatus === 'INSUFFICIENT_STOCK' && limit > 0 && (
+                                <button disabled={busy} onClick={() => setLineQuantity(item._id, limit)} className='underline font-semibold disabled:opacity-50'>
+                                    Change to {limit}
+                                </button>
+                            )}
+                            {item.stockStatus !== 'INSUFFICIENT_STOCK' && (
+                                <button disabled={busy} onClick={() => handleRemoveItem(item._id)} className='underline font-semibold disabled:opacity-50'>Remove</button>
+                            )}
+                        </div>
+                    )}
+
                     {/* Price per unit */}
                     <p className='text-smallTextPhone md:text-sm font-bold text-gray-900 mt-[1vw] md:mt-[.25vw]'>
                         {formatINR(product.price)}
@@ -90,7 +105,7 @@ const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
                     {/* Total + quantity */}
                     <div className='flex items-center justify-between gap-[2vw] md:gap-2 mt-[1.5vw] md:mt-[.4vw]'>
                         <div className='flex items-center gap-[2vw] md:gap-[.5vw]'>
-                            <button onClick={() => updateQuantity(product._id, -1)} disabled={item.quantity <= 1} className={`flex items-center justify-center ${item.quantity <= 1 ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                            <button aria-label='Decrease quantity' onClick={() => updateQuantity(item._id, -1)} disabled={busy || item.quantity <= 1} className={`flex items-center justify-center ${busy || item.quantity <= 1 ? 'opacity-50 cursor-not-allowed' : ''}`}>
                             <img
                                 src={subtract}
                                 className='cursor-pointer w-[5.5vw] md:w-5 h-[5.5vw] md:h-5' 
@@ -99,7 +114,12 @@ const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
                             <p className='w-[10vw] md:w-8 text-smallTextPhone md:text-sm py-[.5vw] md:py-[.15vw] text-center border border-gray-300 rounded-[3vw] md:rounded-lg'>
                                 {item.quantity}
                             </p>
-                            <button onClick={() => updateQuantity(product._id, 1)} disabled={item.quantity >= 99} className={`flex items-center justify-center ${item.quantity >= 99 ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                            <button
+                                aria-label='Increase quantity'
+                                title={item.quantity >= limit ? (limit === 0 ? 'Out of stock' : `Only ${limit} available`) : undefined}
+                                onClick={() => updateQuantity(item._id, 1)}
+                                disabled={busy || item.quantity >= limit}
+                                className={`flex items-center justify-center ${busy || item.quantity >= limit ? 'opacity-50 cursor-not-allowed' : ''}`}>
                             <img
                                 src={add}
                                 className='cursor-pointer w-[5.5vw] md:w-5 h-[5.5vw] md:h-5'
@@ -110,6 +130,11 @@ const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
                             Total: {formatINR((item.totalAmount ?? product.price) * item.quantity)}
                         </p>
                     </div>
+                    {item.stockStatus === 'OK' && limit < 99 && item.quantity >= limit && (
+                        <p className='text-[2.5vw] md:text-xs text-amber-600'>
+                            That is all we have{item.size ? ' in this size' : ''}: {limit} {limit === 1 ? 'item' : 'items'}.
+                        </p>
+                    )}
                 </div>
             </div>
 
@@ -121,7 +146,7 @@ const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
                         <div className='flex flex-col gap-[.5vw] md:gap-[.1vw]'>
                             <div className='flex flex-row items-center gap-[1.5vw] md:gap-[.4vw]'>
                                 <p className='text-[2.8vw] md:text-xs font-bold text-gray-700 whitespace-nowrap'>Vision Type</p>
-                                <TransitionLink to={`/lens/${product._id}`}>
+                                <TransitionLink to={`/lens/${product._id}${item.size ? `?size=${encodeURIComponent(item.size)}&qty=${item.quantity}` : ''}`}>
                                     <img className='w-[4vw] md:w-[.9vw] h-[4vw] md:h-[.9vw] cursor-pointer opacity-60 hover:opacity-100' src={edit} />
                                 </TransitionLink>
                             </div>
@@ -133,7 +158,7 @@ const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
                         <div className='flex flex-col gap-[.5vw] md:gap-[.1vw]'>
                             <div className='flex flex-row items-center gap-[1.5vw] md:gap-[.4vw]'>
                                 <p className='text-[2.8vw] md:text-xs font-bold text-gray-700 whitespace-nowrap'>Lens Coating</p>
-                                <TransitionLink to={`/lens/${product._id}`}>
+                                <TransitionLink to={`/lens/${product._id}${item.size ? `?size=${encodeURIComponent(item.size)}&qty=${item.quantity}` : ''}`}>
                                     <img className='w-[4vw] md:w-[.9vw] h-[4vw] md:h-[.9vw] cursor-pointer opacity-60 hover:opacity-100' src={edit} />
                                 </TransitionLink>
                             </div>
@@ -145,7 +170,7 @@ const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
                         <div className='flex flex-col gap-[.5vw] md:gap-[.1vw]'>
                             <div className='flex flex-row items-center gap-[1.5vw] md:gap-[.4vw]'>
                                 <p className='text-[2.8vw] md:text-xs font-bold text-gray-700 whitespace-nowrap'>Lens Thickness</p>
-                                <TransitionLink to={`/lens/${product._id}`}>
+                                <TransitionLink to={`/lens/${product._id}${item.size ? `?size=${encodeURIComponent(item.size)}&qty=${item.quantity}` : ''}`}>
                                     <img className='w-[4vw] md:w-[.9vw] h-[4vw] md:h-[.9vw] cursor-pointer opacity-60 hover:opacity-100' src={edit} />
                                 </TransitionLink>
                             </div>
@@ -159,7 +184,7 @@ const CartItem = ({ item, handleRemoveItem, updateQuantity }) => {
                         <div className='flex flex-col gap-[.5vw] md:gap-[.1vw]'>
                             <div className='flex flex-row items-center gap-[1.5vw] md:gap-[.4vw]'>
                                 <p className='text-[2.8vw] md:text-xs font-bold text-gray-700 whitespace-nowrap'>Prescription</p>
-                                <TransitionLink to={`/lens/${product._id}`}>
+                                <TransitionLink to={`/lens/${product._id}${item.size ? `?size=${encodeURIComponent(item.size)}&qty=${item.quantity}` : ''}`}>
                                     <img className='w-[4vw] md:w-[.9vw] h-[4vw] md:h-[.9vw] cursor-pointer opacity-60 hover:opacity-100' src={edit} />
                                 </TransitionLink>
                             </div>

@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { parsePagination } from '../utils/pagination.js';
 import * as delhiveryAPI from '../utils/delhivery.js';
 import { onProductsChanged } from '../services/merchantSyncService.js';
+import { StockError, assertAvailable, deductForOrder, deductStock, restoreForOrder, restoreStock } from '../utils/inventory.js';
 
 import dotenv from 'dotenv';
 import crypto from 'crypto';
@@ -119,6 +120,11 @@ export const createOrder = async (req, res) => {
     let taxAmount = 0;
     let discountAmount = 0;
 
+    if (!Array.isArray(products) || products.length === 0) {
+      return res.status(400).json({ success: false, message: 'Products array is required and must not be empty' });
+    }
+    await assertAvailable(products);
+
     // Validate and calculate totals for each product
     for (const item of products) {
       const product = await Product.findById(item.productId);
@@ -154,7 +160,7 @@ export const createOrder = async (req, res) => {
       notes
     });
 
-    await order.save();
+    await saveOrderWithStock(order);
 
     triggerDelhiveryForOrder(order); // non-blocking
 
@@ -178,6 +184,7 @@ export const createOrder = async (req, res) => {
     });
 
   } catch (error) {
+    if (error instanceof StockError) return stockConflict(res, error);
     console.error('Create order error:', error);
     res.status(500).json({ success: false, message: 'Failed to create order' });
   }
@@ -332,6 +339,10 @@ export const updateOrderStatus = async (req, res) => {
 
 
     await order.save();
+    if (status === 'Cancelled') {
+      const restored = await restoreForOrder(order);
+      if (restored.restored) stockChanged(order.products);
+    }
 
     res.status(200).json({
       success: true,
@@ -455,6 +466,9 @@ export const cancelOrder = async (req, res) => {
     order.status = 'Cancelled';
     if (reason) order.notes = reason;
     await order.save();
+    // Hands the stock back, at most once, and only if this order had taken it
+    const restored = await restoreForOrder(order);
+    if (restored.restored) stockChanged(order.products);
 
     res.status(200).json({
       success: true,
@@ -513,6 +527,9 @@ export const createPhonepeOrder = async (req, res) => {
     }
 
     const mappedProducts = await buildOrderProducts(products);
+    // Checked now so nobody is sent to pay for something that is gone; the stock itself is taken
+    // once the payment is confirmed (see getOrderStatus).
+    await assertAvailable(mappedProducts);
 
     const finalAmountPaise = Math.round(Number(totalAmount));
     if (!Number.isFinite(finalAmountPaise) || finalAmountPaise < 100) {
@@ -590,6 +607,7 @@ export const createPhonepeOrder = async (req, res) => {
     });
     
   } catch (error) {
+    if (error instanceof StockError) return stockConflict(res, error);
     console.error('Create PhonePe order error:', error);
 
     if (error?.type === 'UnauthorizedAccess' || error?.httpStatusCode === 401) {
@@ -643,36 +661,54 @@ export const getOrderStatus = async (req, res) => {
 
     const status = response.state;
     if(status === 'COMPLETED'){
-      // Update order status
-      order.status = 'Confirmed';
-      order.paymentDetails.status = 'Completed';
-      await order.save();
+      // Claim the confirmation atomically. The redirect can arrive more than once (refresh,
+      // back button, retries); only the first one may confirm, deduct stock or notify.
+      const confirmed = await Order.findOneAndUpdate(
+        { _id: merchantOrderId, 'paymentDetails.status': { $ne: 'Completed' } },
+        { $set: { status: 'Confirmed', 'paymentDetails.status': 'Completed' } },
+        { new: true }
+      );
+      if (!confirmed) {
+        return res.redirect(process.env.PHONEPE_FRONTEND_URL + '/thank-you');
+      }
 
       // Find the user and update their cart and orders
-      const user = await User.findById(order.userId);
+      const user = await User.findById(confirmed.userId);
       if (user) {
         const enrichedItems = await attachProductSnapshots([...user.cart]);
         user.cart = [];
         user.orders.push({
-          orderId: order._id,
+          orderId: confirmed._id,
           date: new Date(),
           items: enrichedItems,
         });
         await user.save();
       }
 
-      reduceStockForOrder(order.products); // non-blocking
-      const phonepeCustomerName = order.shippingAddress?.fullName || order.shippingAddress?.name || 'Customer';
-      createOrderNotification(order, phonepeCustomerName); // non-blocking
-      triggerDelhiveryForOrder(order); // non-blocking
+      // Stock is taken here, once, after the money is confirmed. If it ran out in the meantime the
+      // order stays confirmed (the customer has paid) and is flagged for the admin in stockIssue.
+      try {
+        const outcome = await deductForOrder(confirmed);
+        if (outcome.reason === 'shortfall') console.error('[Stock] Paid order could not be fully deducted:', confirmed._id.toString(), outcome.message);
+        else stockChanged(confirmed.products);
+      } catch (stockError) {
+        console.error('[Stock] Deduction failed for order', confirmed._id.toString(), stockError.message);
+      }
+      const phonepeCustomerName = confirmed.shippingAddress?.fullName || confirmed.shippingAddress?.name || 'Customer';
+      createOrderNotification(confirmed, phonepeCustomerName); // non-blocking
+      triggerDelhiveryForOrder(confirmed); // non-blocking
 
       return res.redirect(process.env.PHONEPE_FRONTEND_URL + '/thank-you')
     }else{
-      // Update order status for failed payment
-      order.status = 'Failed';
-      order.paymentDetails.status = 'Failed';
-      await order.save();
-      
+      // Only a definite failure marks the order failed. A pending payment is left alone and a
+      // payment that already completed is never overwritten. No stock moves either way.
+      if (status === 'FAILED') {
+        await Order.updateOne(
+          { _id: merchantOrderId, 'paymentDetails.status': { $ne: 'Completed' } },
+          { $set: { status: 'Failed', 'paymentDetails.status': 'Failed' } }
+        );
+      }
+
       return res.redirect(process.env.PHONEPE_FRONTEND_URL + '/failed')
     }
 
@@ -824,24 +860,29 @@ const attachProductSnapshots = async (cartItems) => {
   );
 };
 
-// --- Reduce per-size stock after a confirmed order (fire-and-forget) ---
-const reduceStockForOrder = async (products) => {
-  for (const item of products) {
-    if (!item.size) continue;
-    try {
-      const product = await Product.findById(item.productId);
-      if (!product) continue;
-      const sizeIndex = product.size.indexOf(item.size);
-      if (sizeIndex === -1) continue;
-      const current = Number(product.stock[sizeIndex]) || 0;
-      product.stock[sizeIndex] = Math.max(0, current - item.quantity);
-      product.markModified('stock');
-      await product.save();
-      await onProductsChanged(product._id);
-    } catch (err) {
-      console.error('[Stock] Failed to reduce stock for product', item.productId, ':', err.message);
-    }
+// --- Inventory helpers ---
+// Tells the Merchant feed that these products changed. Never throws.
+const stockChanged = (products) => {
+  const ids = [...new Set(products.map((p) => String(p.productId?._id || p.productId)))];
+  onProductsChanged(ids);
+};
+
+const stockConflict = (res, error) =>
+  res.status(409).json({ success: false, code: error.code, message: error.message, problems: error.problems });
+
+// Takes the stock first, then saves the order. If saving fails the stock is given back,
+// so an order never exists without its stock and stock is never lost without an order.
+const saveOrderWithStock = async (order) => {
+  const taken = await deductStock(order.products);
+  order.stockDeducted = true;
+  try {
+    await order.save();
+  } catch (error) {
+    await restoreStock(order.products).catch((e) => console.error('[Stock] Rollback failed:', e.message));
+    throw error;
   }
+  stockChanged(order.products);
+  return taken;
 };
 
 const saveOrderToUser = async (userId, orderId) => {
@@ -887,9 +928,8 @@ export const createCODOrder = async (req, res) => {
       status: 'Confirmed',
     });
 
-    await order.save();
+    await saveOrderWithStock(order);
     await saveOrderToUser(userId, order._id);
-    reduceStockForOrder(order.products); // non-blocking
 
     const customerName = shippingAddress.fullName || shippingAddress.name || 'Customer';
     createOrderNotification(order, customerName); // non-blocking
@@ -897,6 +937,7 @@ export const createCODOrder = async (req, res) => {
 
     return res.status(201).json({ success: true, message: 'Order placed successfully', orderId: order._id });
   } catch (error) {
+    if (error instanceof StockError) return stockConflict(res, error);
     console.error('Create COD order error:', error);
     res.status(500).json({ success: false, message: 'Failed to place order' });
   }
@@ -970,15 +1011,15 @@ export const createMockOrder = async (req, res) => {
       status: 'Confirmed',
     });
 
-    await order.save();
+    await saveOrderWithStock(order);
     await saveOrderToUser(userId, order._id);
-    reduceStockForOrder(order.products); // non-blocking
 
     const mockCustomerName = shippingAddress.fullName || shippingAddress.name || 'Customer';
     createOrderNotification(order, mockCustomerName); // non-blocking
 
     return res.status(201).json({ success: true, message: 'Mock order created', orderId: order._id });
   } catch (error) {
+    if (error instanceof StockError) return stockConflict(res, error);
     console.error('Create mock order error:', error);
     res.status(500).json({ success: false, message: 'Failed to create mock order' });
   }

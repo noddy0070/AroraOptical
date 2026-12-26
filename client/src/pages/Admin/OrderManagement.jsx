@@ -541,6 +541,13 @@ const OrderManagement = () => {
                 </div>
               </section>
 
+              {drawer.stockIssue && (
+                <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <p className="font-semibold">Stock was not deducted for this order</p>
+                  <p>{drawer.stockIssue} The customer has paid; check stock and refund or restock.</p>
+                </div>
+              )}
+
               {/* Shipping & Tracking */}
               <section>
                 <div className="flex items-center justify-between mb-3">

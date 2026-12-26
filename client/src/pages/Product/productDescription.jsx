@@ -11,9 +11,13 @@ import { formatINR } from '@/components/IntToPrice';
 import { TransitionLink } from '@/Routes/TransitionLink';
 import { mapBrandToLogo, mapBrandToDescription } from '@/data/brandMap';
 import {toTitleCase} from '../../../shared/pipes/strFormatting';
+import { MAX_LINE_QUANTITY, cartQuantity, isSoldOut, limitMessage, maxAddable, sizeOptions, stockFor } from '@/lib/inventory';
 
 export default function ProductDescription({productToDisplay}){
     const [selectedSize, setSelectedSize] = useState('');
+    const [quantity, setQuantity] = useState(1);
+    const [cart, setCart] = useState([]);
+    const [sizeWarning, setSizeWarning] = useState(false);
     const [wishlistIds, setWishlistIds] = useState(new Set());
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -173,6 +177,38 @@ export default function ProductDescription({productToDisplay}){
 
     const hasSizes = productToDisplay.size?.length > 0;
 
+    // What the customer's cart already holds counts against the stock
+    const refreshCart = async () => {
+        if (!isAuthenticated || !user?._id) return;
+        try {
+            const { data } = await api.get(`/api/user/cart/${user._id}`);
+            setCart(data.cart ?? []);
+        } catch {
+            // the server still checks the limit when adding
+        }
+    };
+    useEffect(() => { refreshCart(); }, [user?._id, productToDisplay._id]);
+
+    // A different frame starts over
+    useEffect(() => { setSelectedSize(''); setQuantity(1); setSizeWarning(false); }, [productToDisplay._id]);
+
+    const options = sizeOptions(productToDisplay);
+    const soldOut = isSoldOut(productToDisplay);
+    const inCart = cartQuantity(cart, productToDisplay._id, selectedSize);
+    const sizeStock = stockFor(productToDisplay, selectedSize);       // undefined until a size is chosen
+    const canAddMore = maxAddable(productToDisplay, selectedSize, inCart); // undefined until a size is chosen
+    const maxQuantity = Math.max(1, Math.min(canAddMore ?? 1, MAX_LINE_QUANTITY));
+    const selectionSoldOut = sizeStock === 0;
+    const atLimit = canAddMore === 0 && !selectionSoldOut;
+    const limitText = hasSizes && !selectedSize ? '' : limitMessage(sizeStock, inCart, hasSizes);
+
+    const selectSize = (size) => {
+        setSelectedSize(size);
+        setQuantity(1); // the limit belongs to the size, so start again from 1
+        setSizeWarning(false);
+        setError('');
+    };
+
     // isSellable is stored as the string "true"/"false" on the Product model, not a boolean
     const isSellable = String(productToDisplay.isSellable).toLowerCase() !== 'false';
     const productLink = `${window.location.origin}/product/${productToDisplay._id}`;
@@ -187,6 +223,11 @@ export default function ProductDescription({productToDisplay}){
 
         if (hasSizes && !selectedSize) {
             setError('Please select a size before adding to cart.');
+            setSizeWarning(true);
+            return;
+        }
+        if (selectionSoldOut || canAddMore === 0) {
+            setError(limitText || 'This item is out of stock.');
             return;
         }
 
@@ -196,7 +237,7 @@ export default function ProductDescription({productToDisplay}){
             const payload = {
                 userId: user._id,
                 productId: productToDisplay._id,
-                quantity: 1,
+                quantity: Math.min(quantity, maxQuantity),
                 totalAmount: productToDisplay.price,
             };
             if (selectedSize) payload.size = selectedSize;
@@ -207,14 +248,18 @@ export default function ProductDescription({productToDisplay}){
             if (response.data.success) {
                 // Show success message or update UI
                 toast.success('Added to cart!');
+                setQuantity(1);
                 // Dispatch custom event for cart update
                 window.dispatchEvent(new CustomEvent('cartUpdated'));
             }
         } catch (error) {
-            setError(error.response?.data?.message || 'Failed to add product to cart');
+            const message = error.response?.data?.message || 'Failed to add product to cart';
+            setError(message);
+            toast.error(message);
             console.error('Add to cart error:', error);
         } finally {
             setLoading(false);
+            refreshCart(); // shows the stock as the server sees it, also after a rejection
         }
     };
 
@@ -324,30 +369,67 @@ export default function ProductDescription({productToDisplay}){
                 {hasSizes && (
                 <div className='flex flex-col gap-[2vw] md:gap-[.5vw]'>
                     <p className='text-regularTextPhone md:text-regularText font-medium'>Select Size</p>
-                    <div className='flex flex-row flex-wrap gap-[2vw] md:gap-[.5vw]'>
-                        {productToDisplay.size.map((size, index) => {
-                            const stockCount = Number(productToDisplay.stock[index]) || 0;
-                            const isOutOfStock = stockCount === 0;
+                    <div role='radiogroup' aria-label='Size' className='flex flex-row flex-wrap gap-[2vw] md:gap-[.5vw]'>
+                        {options.map(({ size, stock, inStock, low }) => {
                             const isSelected = selectedSize === size;
                             return (
                                 <button
-                                    key={index}
-                                    disabled={isOutOfStock}
-                                    onClick={() => setSelectedSize(size)}
-                                    className={`px-[4vw] md:px-[1vw] py-[2vw] md:py-[.4vw] rounded-[2vw] md:rounded-[6px] border text-regularTextPhone md:text-regularText transition-colors
-                                        ${isOutOfStock ? 'border-gray-200 text-gray-300 bg-gray-50 cursor-not-allowed line-through' : ''}
-                                        ${isSelected && !isOutOfStock ? 'border-black bg-black text-white' : ''}
-                                        ${!isSelected && !isOutOfStock ? 'border-gray-300 text-gray-700 hover:border-black' : ''}
+                                    key={size}
+                                    type='button'
+                                    role='radio'
+                                    aria-checked={isSelected}
+                                    disabled={!inStock}
+                                    onClick={() => selectSize(size)}
+                                    className={`flex flex-col items-center px-[4vw] md:px-[1vw] py-[2vw] md:py-[.4vw] rounded-[2vw] md:rounded-[6px] border text-regularTextPhone md:text-regularText transition-colors
+                                        ${!inStock ? 'border-gray-200 text-gray-300 bg-gray-50 cursor-not-allowed' : ''}
+                                        ${isSelected && inStock ? 'border-black bg-black text-white' : ''}
+                                        ${!isSelected && inStock ? 'border-gray-300 text-gray-700 hover:border-black' : ''}
+                                        ${sizeWarning && !selectedSize && inStock ? 'border-amber-500' : ''}
                                     `}
                                 >
-                                    {size}
+                                    <span className={!inStock ? 'line-through' : ''}>{size}</span>
+                                    <span className={`text-[2.5vw] md:text-[.7vw] leading-tight ${!inStock ? 'text-red-400' : isSelected ? 'text-gray-300' : low ? 'text-amber-600' : 'text-gray-500'}`}>
+                                        {!inStock ? 'Out of stock' : low ? `Only ${stock} left` : `${stock} in stock`}
+                                    </span>
                                 </button>
                             );
                         })}
                     </div>
-                    {!selectedSize && <p className='text-[2.5vw] md:text-xs text-amber-600'>Please select a size to continue</p>}
+                    {!selectedSize && !soldOut && (
+                        <p className={`text-[2.5vw] md:text-xs ${sizeWarning ? 'text-red-500 font-medium' : 'text-amber-600'}`}>Please select a size to continue</p>
+                    )}
                 </div>
                 )}
+
+                {/* Quantity */}
+                {isSellable && !soldOut && (
+                <div className='flex flex-col gap-[1.5vw] md:gap-[.4vw]'>
+                    <div className='flex flex-row items-center gap-[3vw] md:gap-[1vw]'>
+                        <p className='text-regularTextPhone md:text-regularText font-medium'>Quantity</p>
+                        <div className='flex flex-row items-center border border-gray-300 rounded-[2vw] md:rounded-[6px] overflow-hidden'>
+                            <button
+                                type='button'
+                                aria-label='Decrease quantity'
+                                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                                disabled={quantity <= 1}
+                                className='w-[9vw] md:w-[2.2vw] h-[9vw] md:h-[2.2vw] text-regularTextPhone md:text-regularText hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed'
+                            >−</button>
+                            <span className='w-[10vw] md:w-[2.5vw] text-center text-regularTextPhone md:text-regularText' aria-live='polite'>{Math.min(quantity, maxQuantity)}</span>
+                            <button
+                                type='button'
+                                aria-label='Increase quantity'
+                                onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
+                                disabled={(hasSizes && !selectedSize) || quantity >= maxQuantity}
+                                className='w-[9vw] md:w-[2.2vw] h-[9vw] md:h-[2.2vw] text-regularTextPhone md:text-regularText hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed'
+                            >+</button>
+                        </div>
+                    </div>
+                    {limitText && (
+                        <p className={`text-[2.5vw] md:text-xs ${atLimit || quantity >= maxQuantity ? 'text-amber-600' : 'text-gray-500'}`}>{limitText}</p>
+                    )}
+                </div>
+                )}
+                {soldOut && isSellable && <p className='text-regularTextPhone md:text-regularText text-red-500 font-medium'>This product is currently out of stock.</p>}
 
                 {/* Variant block */}
                 <div className='flex flex-col gap-[2vw] md:gap-[.5vw]'>
@@ -416,15 +498,21 @@ export default function ProductDescription({productToDisplay}){
                     ) : (
                         <button
                             onClick={handleAddToCart}
-                            disabled={loading || (hasSizes && !selectedSize)}
+                            disabled={loading || soldOut || selectionSoldOut || atLimit}
                             className= {`rounded-[14vw] md:rounded-[3.5vw] h-[16vw] md:h-[4.25vw] shadow-[0px_2px_4px_rgba(0,_0,_0,_0.25)] text-white bg-darkslategrey disabled:bg-gray-400 disabled:cursor-not-allowed text-regularTextPhone md:text-regularText ${productToDisplay.rx?"w-full md:w-[16vw]":"w-full md:w-[32vw]"}`}
                         >
-                            {loading ? 'Adding...' : 'Add to Cart'}
+                            {loading ? 'Adding...' : soldOut || selectionSoldOut ? 'Out of Stock' : atLimit ? 'Max quantity in cart' : 'Add to Cart'}
                         </button>
                     )}
                     {productToDisplay.rx && (
-                        <TransitionLink to={`/lens/${productToDisplay._id}`} className='w-full md:w-auto'>
-                        <button className='w-full md:w-[16vw] rounded-[14vw] md:rounded-[3.5vw] h-[16vw] md:h-[4.25vw] shadow-[0px_2px_4px_rgba(0,_0,_0,_0.25)] bg-btngrery text-regularTextPhone md:text-regularText'>
+                        <TransitionLink to={`/lens/${productToDisplay._id}${selectedSize ? `?size=${encodeURIComponent(selectedSize)}&qty=${Math.min(quantity, maxQuantity)}` : ''}`} className='w-full md:w-auto'>
+                        <button
+                            onClick={(e) => {
+                                // the lens flow adds this exact size to the cart, so it must be chosen and in stock first
+                                if (hasSizes && !selectedSize) { e.preventDefault(); e.stopPropagation(); setError('Please select a size before choosing lenses.'); setSizeWarning(true); }
+                                else if (soldOut || selectionSoldOut || atLimit) { e.preventDefault(); e.stopPropagation(); setError(limitText || 'This item is out of stock.'); }
+                            }}
+                            className='w-full md:w-[16vw] rounded-[14vw] md:rounded-[3.5vw] h-[16vw] md:h-[4.25vw] shadow-[0px_2px_4px_rgba(0,_0,_0,_0.25)] bg-btngrery text-regularTextPhone md:text-regularText'>
                         Select Lenses
                      </button>
                         </TransitionLink>

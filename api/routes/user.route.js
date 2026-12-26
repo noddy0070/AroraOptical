@@ -12,10 +12,10 @@ router.post('/update/:id',authMiddleware,update);
 router.get('/get-policy/:id',getPolicy);
 
 // Cart routes
-router.post('/cart/add', addToCart);
-router.post('/cart/remove', removeFromCart);
-router.post('/cart/update-quantity', updateCartQuantity);
-router.get('/cart/:userId', getCartItems);
+router.post('/cart/add', authMiddleware, addToCart);
+router.post('/cart/remove', authMiddleware, removeFromCart);
+router.post('/cart/update-quantity', authMiddleware, updateCartQuantity);
+router.get('/cart/:userId', authMiddleware, getCartItems);
 router.post('/prescription/add', authMiddleware, addPrescription);
 router.post('/prescription/add-photo', authMiddleware, addPhotoPrescription);
 router.get('/prescription', authMiddleware, getPrescriptions);

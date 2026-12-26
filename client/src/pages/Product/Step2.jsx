@@ -3,6 +3,8 @@ import { TitleButton2 } from '@/components/button';
 import { formatINR } from '@/components/IntToPrice';
 import { api } from '@/lib/axios';
 import { useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
 
 const isLocalhost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
@@ -10,6 +12,15 @@ const Step2 = ({ cartItems, shippingAddress, deliveryPrice }) => {
     const [paymentMethod, setPaymentMethod] = useState("upi");
     const [loading, setLoading] = useState(false);
     const { user } = useSelector((state) => state.auth);
+    const navigate = useNavigate();
+
+    // Stock ran out between the cart and the order: say which item, and send them to fix the cart
+    const stockRejected = (error) => {
+        if (error.response?.status !== 409) return false;
+        toast.error(error.response.data?.message || 'Some items are no longer available.');
+        navigate('/cart');
+        return true;
+    };
 
     const isCOD = paymentMethod === 'cash on delivery';
     const cartSubtotal = cartItems.reduce((acc, item) => acc + (item.totalAmount * item.quantity), 0);
@@ -38,6 +49,7 @@ const Step2 = ({ cartItems, shippingAddress, deliveryPrice }) => {
             }
         } catch (error) {
             console.error('COD order error:', error);
+            if (stockRejected(error)) return;
             alert(error.response?.data?.message || 'Failed to place order. Please try again.');
         } finally {
             setLoading(false);
@@ -72,6 +84,7 @@ const Step2 = ({ cartItems, shippingAddress, deliveryPrice }) => {
             }
         } catch (error) {
             console.error('Payment error:', error);
+            if (stockRejected(error)) return;
             alert(error.response?.data?.message || 'Unable to start payment. Please try again.');
         } finally {
             setLoading(false);
@@ -130,6 +143,7 @@ const Step2 = ({ cartItems, shippingAddress, deliveryPrice }) => {
                             <div className='flex flex-col gap-[1vw] md:gap-[4px] flex-1'>
                                 <p className='text-regularTextPhone md:text-regularText leading-[150%] font-roboto font-bold'>{item.productId.modelTitle}</p>
                                 <p className='text-smallTextPhone md:text-smallText leading-[150%] font-roboto'>{item.productId.brand}</p>
+                  {item.size && <p className='text-smallTextPhone md:text-smallText leading-[150%] font-roboto text-gray-500'>Size: {item.size}</p>}
                             </div>
                             <p className='text-smallTextPhone md:text-smallText leading-[150%] font-bold font-roboto text-right ml-auto'>{item.quantity} x {formatINR(item.totalAmount)}</p>
                         </div>

@@ -4,7 +4,7 @@ import { formatINR } from '@/components/IntToPrice'
 import { useNavigate } from 'react-router-dom'
 import { TransitionLink } from '@/Routes/TransitionLink'
 
-const CartOrderSummary = ({ totalPrice, discount, finalPrice, replacementPolicyIcon, deliveryTimeIcon, loading, cartItems}) => {
+const CartOrderSummary = ({ totalPrice, discount, finalPrice, replacementPolicyIcon, deliveryTimeIcon, loading, cartItems, hasStockIssues}) => {
     const navigate = useNavigate();
   return (
     <div className='flex flex-col gap-[5vw] md:gap-[1.25vw] w-full md:w-[34.5625vw] pr-0 md:pr-[3.625vw]'>
@@ -46,6 +46,22 @@ const CartOrderSummary = ({ totalPrice, discount, finalPrice, replacementPolicyI
                             <p className='whitespace-nowrap text-smallTextPhone md:text-regularText'>Fast Delivery</p>
                         </div>
                     </div>
+                    {hasStockIssues ? (
+                        <>
+                            <TitleButton2
+                                className='mt-[5vw] md:mt-[1.25vw] mx-auto bg-gray-400 cursor-not-allowed w-full md:w-auto'
+                                btnHeightPhone={12}
+                                btnWidthPhone={80}
+                                btnRadiusPhone={12}
+                                btnHeight={3}
+                                btnWidth={30}
+                                btnRadius={2}
+                                btnTitle="Proceed to Checkout"
+                                disabled
+                            />
+                            <p className='text-red-600 font-medium text-center text-smallTextPhone md:text-regularText'>Fix the unavailable items above to continue.</p>
+                        </>
+                    ) : (
                     <TransitionLink to="/checkout" data={cartItems}>
                     <TitleButton2 
                         className='mt-[5vw] md:mt-[1.25vw] mx-auto bg-black w-full md:w-auto' 
@@ -59,6 +75,7 @@ const CartOrderSummary = ({ totalPrice, discount, finalPrice, replacementPolicyI
                         onClick={() => navigate('/checkout')}
                     />
                     </TransitionLink>
+                    )}
                     <p className='text-[#767676] font-bold italic text-center text-smallTextPhone md:text-regularText'>Adding power and lens options are available at checkout*</p>
                 </div>
   )

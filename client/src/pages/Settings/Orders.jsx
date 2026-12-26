@@ -142,9 +142,9 @@ export default function Orders() {
                                     </p>
                                 )}
 
-                                {firstItem?.size && (
+                                {(orderItem.items || []).some((i) => i.size) && (
                                     <p className='text-[2.5vw] md:text-xs text-gray-400'>
-                                        Size: {firstItem.size}
+                                        {(orderItem.items || []).filter((i) => i.size).length > 1 ? 'Sizes' : 'Size'}: {(orderItem.items || []).map((i) => i.size).filter(Boolean).join(', ')}
                                     </p>
                                 )}
 

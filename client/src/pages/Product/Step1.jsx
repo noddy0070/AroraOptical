@@ -219,6 +219,7 @@ const Step1 = ({ cartItems, setStep, setShippingAddress, setDeliveryPrice }) => 
                 <div className='flex flex-col gap-[1vw] md:gap-[4px] flex-1'>
                   <p className='text-regularTextPhone md:text-regularText leading-[150%] font-roboto font-bold'>{item.productId.modelTitle}</p>
                   <p className='text-smallTextPhone md:text-smallText leading-[150%] font-roboto text-gray-500'>{item.productId.brand}</p>
+                  {item.size && <p className='text-smallTextPhone md:text-smallText leading-[150%] font-roboto text-gray-500'>Size: {item.size}</p>}
                 </div>
                 <p className='text-smallTextPhone md:text-smallText leading-[150%] font-bold font-roboto text-right ml-auto whitespace-nowrap'>{item.quantity} × {formatINR(item.totalAmount)}</p>
               </div>

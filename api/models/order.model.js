@@ -100,6 +100,10 @@ const orderSchema = new mongoose.Schema({
   notes: {
     type: String,
   },
+  // Inventory bookkeeping. Each flag is set by one atomic update so stock moves exactly once.
+  stockDeducted: { type: Boolean, default: false },
+  stockRestored: { type: Boolean, default: false },
+  stockIssue: { type: String }, // set when a paid order could not be fully deducted (needs admin action)
   shippingDetails: {
     carrier:          { type: String, default: 'Delhivery' },
     waybill:          { type: String },        // Delhivery LR / tracking number

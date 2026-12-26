@@ -30,6 +30,23 @@ const Checkout = () => {
     email: '',
   })
   const [deliveryPrice, setDeliveryPrice] = useState(null);
+  const navigate = useNavigate();
+  const { user: signedInUser } = useSelector((state) => state.auth);
+
+  // The cart handed to checkout is a snapshot. Re-check it against live stock on arrival, so
+  // someone who bought the last unit while this page sat open is sent back to fix the cart.
+  useEffect(() => {
+    if (!signedInUser?._id) return;
+    api.get(`/api/user/cart/${signedInUser._id}`)
+      .then(({ data }) => {
+        const unavailable = (data.cart || []).filter((item) => item.stockStatus && item.stockStatus !== 'OK');
+        if (unavailable.length) {
+          toast.error(`${unavailable[0].stockMessage}${unavailable.length > 1 ? ` (and ${unavailable.length - 1} more)` : ''}`);
+          navigate('/cart', { replace: true });
+        }
+      })
+      .catch(() => { /* the order itself is checked again by the server */ });
+  }, [signedInUser?._id]);
   
   return (
     <div className="min-h-screen ">

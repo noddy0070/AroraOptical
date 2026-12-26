@@ -24,6 +24,10 @@ export default function Lens() {
   const navigate = useNavigate();
   const location = useLocation();
   const productId=location.pathname.split('/')[2];
+  // The product page passes the chosen size and quantity along, so the lens flow adds that exact variant
+  const searchParams = new URLSearchParams(location.search);
+  const chosenSize = searchParams.get('size') || undefined;
+  const chosenQuantity = Math.max(1, Math.min(99, Math.floor(Number(searchParams.get('qty'))) || 1));
 
   const {user} = useSelector((state) => state.auth);
   const [amount, setAmount] = useState(0);
@@ -184,7 +188,8 @@ export default function Lens() {
       const response = await api.post('/api/user/cart/add', {
           userId: user._id,
           productId: productId,
-          quantity: 1,
+          quantity: chosenQuantity,
+          size: chosenSize,
           lensType: updatedFormData.lensType,
           lensCoating: updatedFormData.lensCoating,
           lensThickness: updatedFormData.lensThickness,
@@ -202,6 +207,10 @@ export default function Lens() {
       }
   } catch (error) {
       console.error('Add to cart error:', error);
+      const data = error.response?.data;
+      toast.error(data?.message || 'Could not add this to your cart.');
+      // a missing or unavailable size is chosen on the product page
+      if (['SIZE_REQUIRED', 'SIZE_UNAVAILABLE', 'OUT_OF_STOCK', 'UNAVAILABLE'].includes(data?.code)) navigate(`/product/${productId}`);
   }
   }
       
