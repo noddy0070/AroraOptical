@@ -257,6 +257,8 @@ export default function ProductDescription({productToDisplay}){
         }
     };
 
+    console.log(productToDisplay.brand, mapBrandToLogo[productToDisplay.brand]);
+
     const handleWishlist = async (productId = productToDisplay._id) => {
         if (!isAuthenticated) {
             navigate('/login');

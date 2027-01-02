@@ -1,52 +1,19 @@
 import {Fragment, useState, useEffect} from 'react';
-import {Size as size, Colors as color, Material as frameMaterial, Type as frameType, Shape as shapes, GlassesBrand, LensBrand, AccessoriesBrand, AccessoriesType, Wearability, LensType, CategoryOfLens} from '../data/glassesInformationData'
 
 /**
- * Filters component that renders different filter options based on product category
- * 
+ * Collapsible checkbox filters
+ *
  * @param {Object} props - Component props
- * @param {Function} props.onFiltersChange - Callback when filters change
- * @param {Function} props.onClearAll - Callback when clear all is clicked
- * @param {boolean} props.clearTrigger - Trigger to clear all filters
- * @param {string} props.productCategory - Product category ('Sunglasses', 'Eyeglasses', 'Accessories', 'Contact Lenses')
- * @param {Array<{id: string, options: Array}>} [props.sections] - Explicit filter sections; replaces the per-category ones
- * 
- * Filter categories:
- * - Sunglasses/Eyeglasses: Audience, Brands, Shapes, Frame Type, Frame Material, Colors, Sizes
- * - Accessories: Brands, Accessories Type
- * - Contact Lenses: Brands, Wearability, Lens Type, Category Of Lens
+ * @param {Array<{id: string, options: Array}>} props.sections - Filter sections to show
+ * @param {boolean} [props.loading] - The options are still being fetched
+ * @param {Function} props.onFiltersChange - Callback with { [sectionId]: selected values }
+ * @param {boolean} [props.clearTrigger] - Trigger to clear all filters
+ * @param {string} [props.productCategory] - Selections are cleared when this changes
  */
- export default  function Filters({ onFiltersChange, onClearAll, clearTrigger, productCategory = 'Sunglasses', sections}) {
-     // Function to get initial filter structure based on category
-     const getInitialFilterState = (category) => {
-         if (sections) {
-             return Object.fromEntries(sections.map(({id}) => [id, []]));
-         }
-         switch(category) {
-             case 'Sunglasses':
-             case 'Eyeglasses':
-                 return {Audience:[],Brands:[],Shapes:[],"Frame Type":[],"Frame Material":[],"Colors":[],"Sizes":[]};
-             case 'Accessories':
-                 return {Brands:[],"Accessories Type":[]};
-             case 'Contact Lenses':
-                 return {Brands:[],Wearability:[],"Lens Type":[],"Category Of Lens":[]};
-             default:
-                 return {Audience:[],Brands:[],Shapes:[],"Frame Type":[],"Frame Material":[],"Colors":[],"Sizes":[]};
-         }
-     };
+export default function Filters({ sections, loading = false, onFiltersChange, clearTrigger, productCategory }) {
+    const [filtersSelected, setFiltersSelected] = useState({});
+    const [showFilterOptions, setShowFilterOptions] = useState([]); // Start with all sections closed
 
-     const [filtersSelected, setFiltersSelected] = useState(getInitialFilterState(productCategory));
-     const [showFilterOptions, setShowFilterOptions] = useState([]); // Start with all sections closed
-    
-    const clearAllFilters = () => {
-        setFiltersSelected(getInitialFilterState(productCategory));
-        setShowFilterOptions([]); // Close all filter sections
-        // Also call parent's clear function if provided
-        if (onClearAll) {
-            onClearAll();
-        }
-    };
-    
     // Notify parent component when filters change
     useEffect(() => {
         if (onFiltersChange) {
@@ -54,22 +21,12 @@ import {Size as size, Colors as color, Material as frameMaterial, Type as frameT
         }
     }, [filtersSelected, onFiltersChange]);
 
-    // Listen for clear trigger from parent
+    // Clear on request, and when the product category changes
     useEffect(() => {
-        if (clearTrigger) {
-            setFiltersSelected(getInitialFilterState(productCategory));
-            setShowFilterOptions([]);
-        }
+        setFiltersSelected({});
+        setShowFilterOptions([]);
     }, [clearTrigger, productCategory]);
 
-    // Update filter state when product category changes
-    useEffect(() => {
-        setFiltersSelected(getInitialFilterState(productCategory));
-        setShowFilterOptions([]);
-    }, [productCategory]);
-    
-    // Debug: Log filter changes
-    
   const renderFilterOptions = (options, id) => {
     const isOpen = showFilterOptions.includes(id);
     
@@ -103,16 +60,16 @@ import {Size as size, Colors as color, Material as frameMaterial, Type as frameT
                   onClick={() => {
                     setFiltersSelected((prev) => ({
                       ...prev,
-                      [id]: prev[id].includes(option.colorName)
-                        ? prev[id].filter((item) => item !== option.colorName)
-                        : [...prev[id], option.colorName]
+                      [id]: (prev[id] ?? []).includes(option.colorName)
+                        ? (prev[id] ?? []).filter((item) => item !== option.colorName)
+                        : [...(prev[id] ?? []), option.colorName]
                     }));
                   }}
                   className='flex flex-row gap-[1.5vw] md:gap-[.6vw] items-center cursor-pointer hover:bg-gray-50 transition-colors duration-200 rounded-md px-[1vw] md:px-[.5vw] py-[1.25vw] md:py-[.4vw] w-full'
                 >
                   <input
                     type="checkbox"
-                    checked={filtersSelected[id].includes(option.colorName)}
+                    checked={(filtersSelected[id] ?? []).includes(option.colorName)}
                     onChange={() => {}}
                     className="accent-black w-[3vw] h-[3vw] md:w-[1vw] md:h-[1vw] cursor-pointer shrink-0"
                   />
@@ -124,16 +81,16 @@ import {Size as size, Colors as color, Material as frameMaterial, Type as frameT
                   onClick={() => {
                     setFiltersSelected((prev) => ({
                       ...prev,
-                      [id]: prev[id].includes(option)
-                        ? prev[id].filter((item) => item !== option)
-                        : [...prev[id], option]
+                      [id]: (prev[id] ?? []).includes(option)
+                        ? (prev[id] ?? []).filter((item) => item !== option)
+                        : [...(prev[id] ?? []), option]
                     }));
                   }}
                   className='flex flex-row gap-[1.5vw] md:gap-[.6vw] items-center cursor-pointer hover:bg-gray-50 transition-colors duration-200 rounded-md px-[1vw] md:px-[.5vw] py-[1.25vw] md:py-[.4vw] w-full'
                 >
                   <input
                     type="checkbox"
-                    checked={filtersSelected[id].includes(option)}
+                    checked={(filtersSelected[id] ?? []).includes(option)}
                     onChange={() => {}}
                     className="accent-black w-[3vw] h-[3vw] md:w-[1vw] md:h-[1vw] cursor-pointer shrink-0"
                   />
@@ -146,59 +103,12 @@ import {Size as size, Colors as color, Material as frameMaterial, Type as frameT
       </div>
     );
   };
-    // Function to render filters based on category
-    const renderFiltersByCategory = () => {
-        if (sections) {
-            return sections.map(({id, options}) => <Fragment key={id}>{renderFilterOptions(options, id)}</Fragment>);
-        }
-        switch(productCategory) {
-            case 'Sunglasses':
-            case 'Eyeglasses':
-                return (
-                    <>
-                        {renderFilterOptions(['Unisex', 'Men', 'Women', 'Kids'], 'Audience')}
-                        {renderFilterOptions(GlassesBrand, 'Brands')}
-                        {renderFilterOptions(shapes, 'Shapes')}
-                        {renderFilterOptions(frameType, 'Frame Type')}
-                        {renderFilterOptions(frameMaterial, 'Frame Material')}
-                        {renderFilterOptions(color, 'Colors')}
-                        {renderFilterOptions(size, 'Sizes')}
-                    </>
-                );
-            case 'Accessories':
-                return (
-                    <>
-                        {renderFilterOptions(AccessoriesBrand, 'Brands')}
-                        {renderFilterOptions(AccessoriesType, 'Accessories Type')}
-                    </>
-                );
-            case 'Contact Lenses':
-                return (
-                    <>
-                        {renderFilterOptions(LensBrand, 'Brands')}
-                        {renderFilterOptions(Wearability, 'Wearability')}
-                        {renderFilterOptions(LensType, 'Lens Type')}
-                        {renderFilterOptions(CategoryOfLens, 'Category Of Lens')}
-                    </>
-                );
-            default:
-                return (
-                    <>
-                        {renderFilterOptions(['Unisex', 'Men', 'Women', 'Kids'], 'Audience')}
-                        {renderFilterOptions(GlassesBrand, 'Brands')}
-                        {renderFilterOptions(shapes, 'Shapes')}
-                        {renderFilterOptions(frameType, 'Frame Type')}
-                        {renderFilterOptions(frameMaterial, 'Frame Material')}
-                        {renderFilterOptions(color, 'Colors')}
-                        {renderFilterOptions(size, 'Sizes')}
-                    </>
-                );
-        }
-    };
-
     return (
         <div>
-            {renderFiltersByCategory()}
+            {loading && (
+                <p role='status' className='font-roboto text-smallTextPhone md:text-regularText text-gray-400 py-[3vw] md:py-[.9vw]'>Loading filters…</p>
+            )}
+            {sections.map(({id, options}) => <Fragment key={id}>{renderFilterOptions(options, id)}</Fragment>)}
         </div>
     )
 }

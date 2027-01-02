@@ -26,7 +26,7 @@ const mapBrandToLogo = {
     "Swarovski": logos.swarovski,
     "Tommy Hilfiger": logos.tommyhilfiger,
     "Versace": logos.versace,
-    "Vogue Eyewear": logos.vogueeyewear,
+    "Vogue Eyewear": logos.vogue,
     "Zeiss": logos.zeiss,
 }
 const mapBrandToDescription = {

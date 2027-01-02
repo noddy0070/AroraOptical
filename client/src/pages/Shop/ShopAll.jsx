@@ -1,50 +1,42 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '@/lib/axios';
+import { useCallback, useMemo, useState } from 'react';
 import { IconButton } from '../../components/button';
 import shopBanner1 from '../../assets/images/banners/shop-banner-1.png';
 import Filters from '../../components/Filters.jsx';
-import { buildFilterSections, filterCatalog } from '@/lib/catalogFilters';
+import { buildFilterSections, buildOptionSections, filterCatalog } from '@/lib/catalogFilters';
+import useFilterOptions from './useFilterOptions';
 import ProductResults from './ProductResults.jsx';
 import useListingControls from './useListingControls';
+import useListingProducts from './useListingProducts';
+import useStockFilter from './useStockFilter';
+import StockFilter from '@/components/StockFilter.jsx';
+import { stockEmptyMessage } from '@/lib/stockFilter';
 
 export default function ShopAll() {
-    const [products, setProducts] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(false);
     const [activeFilters, setActiveFilters] = useState({});
     const [clearTrigger, setClearTrigger] = useState(0);
     const [showFilters, setShowFilters] = useState(false);
     const controls = useListingControls();
 
-    const fetchProducts = useCallback(async () => {
-        setLoading(true);
-        setError(false);
-        try {
-            // No params: the public listing returns every category.
-            const response = await api.get('/api/product/get');
-            if (!response.data.success) throw new Error('Failed to fetch products');
-            setProducts(response.data.products);
-        } catch (err) {
-            console.error('Error fetching products:', err);
-            setError(true);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+    const [stock, setStock] = useStockFilter();
 
-    useEffect(() => {
-        fetchProducts();
-    }, [fetchProducts]);
+    // No category params: the public listing returns every category.
+    const { products, initialLoading: loading, refreshing, error, retry } = useListingProducts('/api/product/get', {}, stock);
 
-    const sections = useMemo(() => buildFilterSections(products), [products]);
+    const { options, loading: optionsLoading } = useFilterOptions();
+    // Category and price come from the listed products; the rest from the shared filter options.
+    const sections = useMemo(() => [
+        ...buildFilterSections(products, activeFilters).filter(({ id }) => id === 'Category' || id === 'Price'),
+        ...buildOptionSections(options, activeFilters),
+    ], [products, options, activeFilters]);
     const filteredProducts = useMemo(() => filterCatalog(products, activeFilters), [products, activeFilters]);
 
     const clearFilters = useCallback(() => {
         setActiveFilters({});
         setClearTrigger((prev) => prev + 1);
-    }, []);
+        setStock('all');
+    }, [setStock]);
 
-    const activeCount = Object.values(activeFilters).reduce((total, values) => total + values.length, 0);
+    const activeCount = Object.values(activeFilters).reduce((total, values) => total + values.length, stock === 'all' ? 0 : 1);
 
     return (
         <div className='pb-[8vw] md:pb-[3vw]'>
@@ -76,11 +68,11 @@ export default function ShopAll() {
                 ) : error ? (
                     <div role='alert' className='text-center py-[10vw] md:py-[4vw] font-roboto'>
                         <p className='text-regularTextPhone md:text-regularText text-gray-600'>We couldn&apos;t load the products.</p>
-                        <button onClick={fetchProducts} className='mt-[3vw] md:mt-[1vw] px-[5vw] md:px-[1.5vw] py-[2vw] md:py-[.5vw] rounded-[5vw] md:rounded-[2vw] bg-black text-white text-smallTextPhone md:text-smallText'>
+                        <button onClick={retry} className='mt-[3vw] md:mt-[1vw] px-[5vw] md:px-[1.5vw] py-[2vw] md:py-[.5vw] rounded-[5vw] md:rounded-[2vw] bg-black text-white text-smallTextPhone md:text-smallText'>
                             Try again
                         </button>
                     </div>
-                ) : products.length === 0 ? (
+                ) : products.length === 0 && stock === 'all' && !refreshing ? (
                     <p className='text-center py-[10vw] md:py-[4vw] font-roboto text-regularTextPhone md:text-regularText text-gray-600'>
                         No products are available right now. Please check back soon.
                     </p>
@@ -107,18 +99,21 @@ export default function ShopAll() {
                                             Clear All
                                         </button>
                                     </div>
+                                    <StockFilter value={stock} onChange={setStock} />
                                     <Filters
                                         sections={sections}
+                                        loading={optionsLoading}
                                         onFiltersChange={setActiveFilters}
                                         clearTrigger={clearTrigger}
                                     />
                                 </div>
                             </div>
 
-                            <div className='flex flex-col flex-1'>
+                            <div aria-busy={refreshing} className={`flex flex-col flex-1 transition-opacity ${refreshing ? 'opacity-50 pointer-events-none' : ''}`}>
                                 <ProductResults
                                     products={filteredProducts}
                                     controls={controls}
+                                    emptyMessage={stockEmptyMessage(stock)}
                                     emptyAction={(
                                         <button onClick={clearFilters} className='mt-[3vw] md:mt-[1vw] underline font-roboto text-regularTextPhone md:text-regularText'>
                                             Clear all filters

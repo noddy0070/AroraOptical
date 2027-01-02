@@ -5,6 +5,7 @@ import ImageUpload from "@/components/ImageFunctionality";
 import { ArrayInputField, AttributeSection, FormField } from "@/components/ProductFields";
 import { api } from '@/lib/axios';
 import { useParams } from 'react-router';
+import { invalidateFilterOptions } from '@/lib/filterOptions.instance';
 
 
 const defaultForm = {
@@ -224,6 +225,7 @@ const EditProduct=()=>{
       try {
         // First update the product
         const response = await api.post(`/api/admin/update-product/${form._id}`, form);
+        invalidateFilterOptions();
         
         if (response.status === 200 || response.status === 201) {
           // If product update was successful, delete the images from cloud

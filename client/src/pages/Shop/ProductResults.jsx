@@ -9,7 +9,7 @@ const sortOptions = [
 ];
 
 // Sort bar, result count, product grid and pagination shared by the shop pages.
-export default function ProductResults({ products, controls, emptyAction }) {
+export default function ProductResults({ products, controls, emptyAction, emptyMessage }) {
     const { selectedSort, setSelectedSorts, itemsPerPage, setItemsPerPage } = controls;
     const [hoveredSort, setHoveredSort] = useState(null);
     const [isHovered, setIsHovered] = useState(false);
@@ -184,7 +184,7 @@ export default function ProductResults({ products, controls, emptyAction }) {
                     <div className="text-center">
                         <h4 className="text-h4TextPhone md:text-h4Text font-dyeLine font-bold mb-[2vw] md:mb-[1vw]">No Products Found</h4>
                         <p className="text-regularTextPhone md:text-regularText font-roboto text-gray-600">
-                            We couldn't find any products matching your criteria.
+                            {emptyMessage ?? "We couldn't find any products matching your criteria."}
                         </p>
                         {emptyAction}
                     </div>

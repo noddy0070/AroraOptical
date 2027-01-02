@@ -1,287 +1,50 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { IconButton } from '../../components/button';
 import ProductResults from './ProductResults.jsx';
 import useListingControls from './useListingControls';
 import Filters from '../../components/Filters.jsx';
-import { api } from '@/lib/axios';
+import useListingProducts from './useListingProducts';
+import useStockFilter from './useStockFilter';
+import StockFilter from '@/components/StockFilter.jsx';
+import useFilterOptions from './useFilterOptions';
+import { buildOptionSections, filterCatalog } from '@/lib/catalogFilters';
+import { stockEmptyMessage } from '@/lib/stockFilter';
 import { TransitionLink } from '@/Routes/TransitionLink';
 import shopBanner1 from '../../assets/images/banners/shop-banner-1.png';
 
 export default function Shop({category, audience}) {
     const controls = useListingControls();
-    const [products, setProducts] = useState([]);
-    const [filteredProducts, setFilteredProducts] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const [activeFilters, setActiveFilters] = useState({Audience:[],Brands:[],Shapes:[],"Frame Type":[],"Frame Material":[],"Colors":[],"Sizes":[]});
+    const [stock, setStock] = useStockFilter();
+    const [activeFilters, setActiveFilters] = useState({});
     const [clearTrigger, setClearTrigger] = useState(0);
+    const { options, loading: optionsLoading } = useFilterOptions();
+    const sections = useMemo(() => buildOptionSections(options, activeFilters), [options, activeFilters]);
 
 
-    useEffect(() => {
-        
-        const fetchProducts = async () => {
-            try {
-                setLoading(true);
-                // Convert audience to gender parameter
-                const genderParam = audience.toLowerCase() === "everyone" || audience.toLowerCase() === "glasses" ? "" : audience.toLowerCase();
-                
-                // Check if this is a new arrivals or bestsellers request
-                const isNewArrivals = audience.toLowerCase() === "new-arrivals";
-                const isBestsellers = audience.toLowerCase() === "bestsellers";
-                const isAccessories = audience.toLowerCase() === "accessories";
-                
-                // Public shop listing should use public product API (admin routes require auth)
-                const response = await api.get('/api/product/get', {
-                    params: {
-                        category: category,
-                        gender: isNewArrivals || isBestsellers ? "" : genderParam,
-                        newArrivals: isNewArrivals ? "true" : "false",
-                        bestsellers: isBestsellers ? "true" : "false",
-                        accessories: isAccessories ? "true" : "false"
-                    }
-                });
+    // Convert audience to the listing API's parameters
+    const audienceKey = audience.toLowerCase();
+    const isNewArrivals = audienceKey === "new-arrivals";
+    const isBestsellers = audienceKey === "bestsellers";
+    const isAccessories = audienceKey === "accessories";
 
-                if (response.data.success) {
-                    setProducts(response.data.products);
-                    setFilteredProducts(response.data.products); // Initialize filtered products
-                } else {
-                    setError('Failed to fetch products');
-                }
-            } catch (err) {
-                console.error('Error fetching products:', err);
-                setError('Error fetching products');
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchProducts();
-    }, [category, audience]);
-
-    // Handle filter changes from Filters component
-    const handleFiltersChange = (filters) => {
-        setActiveFilters(filters);
-    };
+    // Public shop listing should use public product API (admin routes require auth)
+    const { products, initialLoading, refreshing, error } = useListingProducts('/api/product/get', {
+        category: category,
+        gender: isNewArrivals || isBestsellers || audienceKey === "everyone" || audienceKey === "glasses" ? "" : audienceKey,
+        newArrivals: isNewArrivals ? "true" : "false",
+        bestsellers: isBestsellers ? "true" : "false",
+        accessories: isAccessories ? "true" : "false"
+    }, stock);
 
     // Handle clear all filters
     const handleClearAllFilters = () => {
-        setActiveFilters({Audience:[],Brands:[],Shapes:[],"Frame Type":[],"Frame Material":[],"Colors":[],"Sizes":[]});
+        setActiveFilters({});
         setClearTrigger(prev => prev + 1); // Trigger clear in Filters component
-    };
-
-    // Filter products based on active filters
-    const filterProducts = (products, filters) => {
-        let filtered = [...products];
-        
-        
-        // Filter by audience
-        if (filters.Audience && filters.Audience.length > 0) {
-            filtered = filtered.filter(product => {
-                // Check if product has gender field
-                if (product.gender) {
-                    const productGender = product.gender.toLowerCase();
-                    const isUnisex = productGender === 'unisex';
-                    
-                    // If product is unisex, show it for Men, Women, and Unisex filters
-                    if (isUnisex) {
-                        return filters.Audience.some(audience => 
-                            audience.toLowerCase() === 'unisex' ||
-                            audience.toLowerCase() === 'men' ||
-                            audience.toLowerCase() === 'women'
-                        );
-                    }
-                    
-                    // For non-unisex products, match exact gender
-                    return filters.Audience.some(audience => 
-                        audience.toLowerCase() === productGender
-                    );
-                }
-                
-                // Check in frameAttributes for gender/audience
-                const hasAudienceMatch = product.frameAttributes?.some(attr => 
-                    (attr.name.toLowerCase().includes('gender') || 
-                     attr.name.toLowerCase().includes('audience') ||
-                     attr.name.toLowerCase().includes('classification')) && 
-                    filters.Audience.some(audience => {
-                        const attrValue = attr.value.toLowerCase();
-                        const audienceLower = audience.toLowerCase();
-                        
-                        // If attribute says unisex, show for Men, Women, and Unisex
-                        if (attrValue.includes('unisex')) {
-                            return audienceLower === 'unisex' ||
-                                   audienceLower === 'men' ||
-                                   audienceLower === 'women';
-                        }
-                        
-                        // Otherwise match exactly
-                        return attrValue.includes(audienceLower);
-                    })
-                );
-                
-                if (hasAudienceMatch) return true;
-                
-                // Fallback: check in text fields
-                const textFields = [
-                    product.modelTitle,
-                    product.modelName,
-                    product.description,
-                    product.brand
-                ].join(' ').toLowerCase();
-                
-                // Check if text contains unisex - if so, show for Men, Women, and Unisex
-                if (textFields.includes('unisex')) {
-                    return filters.Audience.some(audience => 
-                        audience.toLowerCase() === 'unisex' ||
-                        audience.toLowerCase() === 'men' ||
-                        audience.toLowerCase() === 'women'
-                    );
-                }
-                
-                return filters.Audience.some(audience => 
-                    textFields.includes(audience.toLowerCase())
-                );
-            });
-        }
-        
-        // Filter by brand
-        if (filters.Brands && filters.Brands.length > 0) {
-            filtered = filtered.filter(product => 
-                filters.Brands.includes(product.brand)
-            );
-        }
-        
-        // Filter by shape
-        if (filters.Shapes && filters.Shapes.length > 0) {
-            filtered = filtered.filter(product => 
-                product.frameAttributes?.some(attr => 
-                    (attr.name.toLowerCase().includes('shape') || 
-                     attr.name.toLowerCase().includes('frame')) && 
-                    filters.Shapes.some(shape => 
-                        attr.value.toLowerCase().includes(shape.toLowerCase())
-                    )
-                ) || 
-                // Fallback: check in text fields
-                filters.Shapes.some(shape => {
-                    const textFields = [
-                        product.modelTitle,
-                        product.modelName,
-                        product.description,
-                        product.brand
-                    ].join(' ').toLowerCase();
-                    return textFields.includes(shape.toLowerCase());
-                })
-            );
-        }
-        
-        // Filter by frame type
-        if (filters["Frame Type"] && filters["Frame Type"].length > 0) {
-            filtered = filtered.filter(product => 
-                product.frameAttributes?.some(attr => 
-                    (attr.name.toLowerCase().includes('type') || 
-                     attr.name.toLowerCase().includes('frame')) && 
-                    filters["Frame Type"].some(type => 
-                        attr.value.toLowerCase().includes(type.toLowerCase())
-                    )
-                ) ||
-                // Fallback: check in text fields
-                filters["Frame Type"].some(type => {
-                    const textFields = [
-                        product.modelTitle,
-                        product.modelName,
-                        product.description,
-                        product.brand
-                    ].join(' ').toLowerCase();
-                    return textFields.includes(type.toLowerCase());
-                })
-            );
-        }
-        
-        // Filter by frame material
-        if (filters["Frame Material"] && filters["Frame Material"].length > 0) {
-            filtered = filtered.filter(product => 
-                product.frameAttributes?.some(attr => 
-                    (attr.name.toLowerCase().includes('material') || 
-                     attr.name.toLowerCase().includes('frame')) && 
-                    filters["Frame Material"].some(material => 
-                        attr.value.toLowerCase().includes(material.toLowerCase())
-                    )
-                ) ||
-                // Fallback: check in text fields
-                filters["Frame Material"].some(material => {
-                    const textFields = [
-                        product.modelTitle,
-                        product.modelName,
-                        product.description,
-                        product.brand
-                    ].join(' ').toLowerCase();
-                    return textFields.includes(material.toLowerCase());
-                })
-            );
-        }
-        
-        // Filter by colors
-        if (filters.Colors && filters.Colors.length > 0) {
-            filtered = filtered.filter(product => 
-                product.frameAttributes?.some(attr => 
-                    (attr.name.toLowerCase().includes('color') || 
-                     attr.name.toLowerCase().includes('colour')) && 
-                    filters.Colors.some(color => 
-                        attr.value.toLowerCase().includes(color.toLowerCase())
-                    )
-                ) ||
-                // Fallback: check in text fields
-                filters.Colors.some(color => {
-                    const textFields = [
-                        product.modelTitle,
-                        product.modelName,
-                        product.description,
-                        product.brand
-                    ].join(' ').toLowerCase();
-                    return textFields.includes(color.toLowerCase());
-                })
-            );
-        }
-        
-        // Filter by size
-        if (filters.Sizes && filters.Sizes.length > 0) {
-            filtered = filtered.filter(product => {
-                // Check if product has size field
-                if (product.size && Array.isArray(product.size)) {
-                    return product.size.some(size => filters.Sizes.includes(size));
-                }
-                
-                // Check in frameAttributes for size
-                const hasSizeMatch = product.frameAttributes?.some(attr => 
-                    attr.name.toLowerCase().includes('size') && 
-                    filters.Sizes.some(size => 
-                        attr.value.toLowerCase().includes(size.toLowerCase())
-                    )
-                );
-                
-                if (hasSizeMatch) return true;
-                
-                // Fallback: check in text fields
-                const textFields = [
-                    product.modelTitle,
-                    product.modelName,
-                    product.description,
-                    product.brand
-                ].join(' ').toLowerCase();
-                
-                return filters.Sizes.some(size => 
-                    textFields.includes(size.toLowerCase())
-                );
-            });
-        }
-        
-        return filtered;
+        setStock('all');
     };
 
     // Update filtered products when filters change
-    useEffect(() => {
-        const filtered = filterProducts(products, activeFilters);
-        setFilteredProducts(filtered);
-    }, [products, activeFilters]);
+    const filteredProducts = useMemo(() => filterCatalog(products, activeFilters), [products, activeFilters]);
 
     function formatCategoryName(category) {
         return category
@@ -291,12 +54,12 @@ export default function Shop({category, audience}) {
     }
 
     
-    if (loading) {
+    if (initialLoading) {
         return <div className="flex justify-center items-center h-screen">Loading...</div>;
     }
 
     if (error) {
-        return <div className="text-red-600 text-center">{error}</div>;
+        return <div className="text-red-600 text-center">Error fetching products</div>;
     }
 
     return (
@@ -330,18 +93,28 @@ export default function Shop({category, audience}) {
                                 Clear All
                             </button>
                         </div>
+                        <StockFilter value={stock} onChange={setStock} />
                         <Filters
+                            sections={sections}
+                            loading={optionsLoading}
                             productCategory={category}
-                            audienceShop={audience}
-                            onFiltersChange={handleFiltersChange}
-                            onClearAll={handleClearAllFilters}
+                            onFiltersChange={setActiveFilters}
                             clearTrigger={clearTrigger}
                         />
                     </div>
                 </div>
 
-                <div className='flex flex-col flex-1'>
-                    <ProductResults products={filteredProducts} controls={controls} />
+                <div aria-busy={refreshing} className={`flex flex-col flex-1 transition-opacity ${refreshing ? 'opacity-50 pointer-events-none' : ''}`}>
+                    <ProductResults
+                        products={filteredProducts}
+                        controls={controls}
+                        emptyMessage={stockEmptyMessage(stock)}
+                        emptyAction={stock !== 'all' && (
+                            <button onClick={() => setStock('all')} className='mt-[3vw] md:mt-[1vw] underline font-roboto text-regularTextPhone md:text-regularText'>
+                                Show all products
+                            </button>
+                        )}
+                    />
                 </div>
             </div>
         </div>

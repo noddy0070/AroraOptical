@@ -2,6 +2,8 @@ import Product from "../models/product.model.js";
 import Review from "../models/review.model.js";
 import mongoose from "mongoose";
 import { onProductDeleted, onProductsChanged } from "../services/merchantSyncService.js";
+import { availabilityFilter } from "../utils/inventory.js";
+import { ATTRIBUTE_NAME_PATTERN, buildFilterOptions } from "../utils/filterOptions.js";
 import * as XLSX from "xlsx";
 
 export const addProduct = async (req, res, next) => {
@@ -59,7 +61,7 @@ export const addProduct = async (req, res, next) => {
 
 export const getProducts = async (req, res, next) => {
   try {
-    const { category, gender, brand, newArrivals, bestsellers, accessories, limit } = req.query;
+    const { category, gender, brand, newArrivals, bestsellers, accessories, limit, stock } = req.query;
     let query = {};
     // Add filters if they exist
     if (category) {
@@ -105,6 +107,9 @@ export const getProducts = async (req, res, next) => {
       };
     }
     
+    // Filtered in the database so that limits and totals count only matching products
+    Object.assign(query, availabilityFilter(stock));
+    
     let products;
     const parsedLimit =
       typeof limit === "string" && limit.trim().length > 0 ? Number.parseInt(limit, 10) : undefined;
@@ -126,6 +131,30 @@ export const getProducts = async (req, res, next) => {
   } catch (err) {
     console.error('Error fetching products:', err);
     res.status(500).json({ success: false, message: 'Server error fetching products' });
+  }
+};
+
+// Every filter's values in one pass over the catalogue; no product documents are loaded.
+export const getFilterOptions = async (req, res) => {
+  const countBy = (id) => ({ $group: { _id: id, n: { $sum: 1 } } });
+  try {
+    const [facets] = await Product.aggregate([
+      {
+        $facet: {
+          brand: [countBy('$brand')],
+          gender: [countBy('$gender')],
+          attributes: [
+            { $unwind: '$frameAttributes' },
+            { $match: { 'frameAttributes.name': ATTRIBUTE_NAME_PATTERN } },
+            countBy({ name: '$frameAttributes.name', value: '$frameAttributes.value' }),
+          ],
+        },
+      },
+    ]);
+    res.status(200).json({ success: true, options: buildFilterOptions(facets) });
+  } catch (err) {
+    console.error('Error fetching filter options:', err);
+    res.status(500).json({ success: false, message: 'Server error fetching filter options' });
   }
 };
 
@@ -263,7 +292,7 @@ export const testProducts = async (req, res, next) => {
 
 export const searchProducts = async (req, res, next) => {
   try {
-    const { q, limit = 20 } = req.query;
+    const { q, limit = 20, stock } = req.query;
     
     
     if (!q || q.trim().length === 0) {
@@ -283,6 +312,7 @@ export const searchProducts = async (req, res, next) => {
     
     // Create search query for multiple fields
     const searchQuery = {
+      ...availabilityFilter(stock),
       $or: [
         // Text search in basic fields
         { modelTitle: { $regex: searchTerm, $options: 'i' } },
@@ -330,33 +360,9 @@ export const searchProducts = async (req, res, next) => {
       ]
     };
 
-    // Try search without isSellable filter first
-    let products = await Product.find(searchQuery)
+    const products = await Product.find(searchQuery)
       .limit(parseInt(limit))
       .sort({ orders: -1, createdAt: -1 });
-
-
-    // If no results, try with isSellable filter
-    if (products.length === 0) {
-      searchQuery.isSellable = { $in: ['true', 'True', 'TRUE', true] };
-      products = await Product.find(searchQuery)
-        .limit(parseInt(limit))
-        .sort({ orders: -1, createdAt: -1 });
-    }
-
-    // If still no results, try without any filters
-    if (products.length === 0) {
-      const simpleQuery = {
-        $or: [
-          { modelTitle: { $regex: searchTerm, $options: 'i' } },
-          { modelName: { $regex: searchTerm, $options: 'i' } },
-          { brand: { $regex: searchTerm, $options: 'i' } }
-        ]
-      };
-      products = await Product.find(simpleQuery)
-        .limit(parseInt(limit))
-        .sort({ orders: -1, createdAt: -1 });
-    }
 
     res.status(200).json({
       success: true,

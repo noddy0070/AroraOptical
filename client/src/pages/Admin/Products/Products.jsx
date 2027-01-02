@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { api } from '@/lib/axios';
 import { toast } from 'react-toastify';
 import { formatINR } from '@/components/IntToPrice';
+import { invalidateFilterOptions } from '@/lib/filterOptions.instance';
 
 const productTemplateHref = new URL(
   '../../../assets/templates/product-template.xlsx',
@@ -69,6 +70,7 @@ const Products = () => {
     setDeleting(true);
     try {
       await api.delete(`/api/admin/delete-product/${confirmDelete}`);
+      invalidateFilterOptions();
       toast.success('Product deleted');
       setProducts((prev) => prev.filter((p) => p._id !== confirmDelete));
       setConfirmDelete(null);

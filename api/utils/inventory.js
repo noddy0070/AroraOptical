@@ -119,6 +119,35 @@ export const assertAvailable = async (lines) => {
 const asNumber = (expression) => ({ $convert: { input: expression, to: 'double', onError: 0, onNull: 0 } });
 const stockAt = (index) => ({ $arrayElemAt: ['$stock', index] });
 
+// ---- Listing filter ----
+
+const asArray = (field) => ({ $cond: [{ $isArray: field }, field, []] });
+
+// The database form of "can be bought": sellable, and at least one whole unit in a purchasable
+// slot. Sized products sell size[i] from stock[i], so rows beyond the sizes do not count;
+// sizeless products sell from stock[0]. Missing or unreadable stock counts as none.
+const PURCHASABLE = {
+  $and: [
+    { $ne: [{ $toLower: { $ifNull: ['$isSellable', ''] } }, 'false'] },
+    {
+      $anyElementTrue: [{
+        $map: {
+          input: { $slice: [asArray('$stock'), { $max: [{ $size: asArray('$size') }, 1] }] },
+          as: 'units',
+          in: { $gte: [asNumber('$$units'), 1] },
+        },
+      }],
+    },
+  ],
+};
+
+// Query conditions for ?stock=in-stock|out-of-stock. Anything else means every product.
+export const availabilityFilter = (stock) => {
+  if (stock === 'in-stock') return { $expr: PURCHASABLE };
+  if (stock === 'out-of-stock') return { $expr: { $not: [PURCHASABLE] } };
+  return {};
+};
+
 const changeStock = (index, delta) => [
   {
     $set: {

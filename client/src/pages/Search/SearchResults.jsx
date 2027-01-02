@@ -1,6 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { api } from '@/lib/axios';
+import useListingProducts from '../Shop/useListingProducts';
+import useStockFilter from '../Shop/useStockFilter';
+import StockFilter from '@/components/StockFilter.jsx';
+import useFilterOptions from '../Shop/useFilterOptions';
+import { buildOptionSections, filterCatalog } from '@/lib/catalogFilters';
+import { stockEmptyMessage } from '@/lib/stockFilter';
 import { TransitionLink } from '../../Routes/TransitionLink';
 import SearchIcon from '../../assets/images/icons/SearchIcon.svg';
 import Filters from '../../components/Filters.jsx';
@@ -17,56 +22,33 @@ export default function SearchResults() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const [searchQuery, setSearchQuery] = useState('');
-    const [products, setProducts] = useState([]);
-    const [filteredProducts, setFilteredProducts] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+    const [stock, setStock] = useStockFilter();
+    const query = searchParams.get('q');
+    const { products, initialLoading, refreshing, error } = useListingProducts(
+        query ? '/api/product/search' : null, { q: query, limit: 50 }, stock);
 
     const [selectedSort, setSelectedSorts] = useState([]);
     const [hoveredSort, setHoveredSort] = useState(null);
     const [isHovered, setIsHovered] = useState(false);
-    const [activeFilters, setActiveFilters] = useState({Audience:[],Brands:[],Shapes:[],"Frame Type":[],"Frame Material":[],"Colors":[],"Sizes":[]});
+    const [activeFilters, setActiveFilters] = useState({});
     const [clearTrigger, setClearTrigger] = useState(0);
+    const { options, loading: optionsLoading } = useFilterOptions();
+    const sections = useMemo(() => buildOptionSections(options, activeFilters), [options, activeFilters]);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(20);
 
     useEffect(() => {
-        const query = searchParams.get('q');
         if (query) {
             setSearchQuery(query);
-            performSearch(query);
         } else {
             navigate('/');
         }
-    }, [searchParams, navigate]);
-
-    const performSearch = async (query) => {
-        setLoading(true);
-        setError(null);
-        try {
-            const response = await api.get('/api/product/search', {
-                params: { q: query, limit: 50 },
-            });
-
-            if (response.data.success) {
-                setProducts(response.data.products);
-                setFilteredProducts(response.data.products);
-            } else {
-                setError('No products found');
-            }
-        } catch (err) {
-            console.error('Search error:', err);
-            console.error('Error response:', err.response?.data);
-            setError('Failed to search products');
-        } finally {
-            setLoading(false);
-        }
-    };
+    }, [query, navigate]);
 
     const handleSearch = (e) => {
         e.preventDefault();
         if (searchQuery.trim()) {
-            navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+            navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}${stock === 'all' ? '' : `&stock=${stock}`}`);
         }
     };
 
@@ -82,217 +64,19 @@ export default function SearchResults() {
         setSelectedSorts(selectedSort.filter(sort => sort !== itemToRemove));
     };
 
-    const handleFiltersChange = (filters) => {
-        setActiveFilters(filters);
-    };
-
     const handleClearAllFilters = () => {
-        setActiveFilters({Audience:[],Brands:[],Shapes:[],"Frame Type":[],"Frame Material":[],"Colors":[],"Sizes":[]});
+        setActiveFilters({});
         setClearTrigger(prev => prev + 1);
-    };
-
-    // Filter products based on active filters (mirrors Shop.jsx)
-    const filterProducts = (products, filters) => {
-        let filtered = [...products];
-
-        // Filter by audience
-        if (filters.Audience && filters.Audience.length > 0) {
-            filtered = filtered.filter(product => {
-                if (product.gender) {
-                    const productGender = product.gender.toLowerCase();
-                    const isUnisex = productGender === 'unisex';
-
-                    if (isUnisex) {
-                        return filters.Audience.some(audience =>
-                            audience.toLowerCase() === 'unisex' ||
-                            audience.toLowerCase() === 'men' ||
-                            audience.toLowerCase() === 'women'
-                        );
-                    }
-
-                    return filters.Audience.some(audience =>
-                        audience.toLowerCase() === productGender
-                    );
-                }
-
-                const hasAudienceMatch = product.frameAttributes?.some(attr =>
-                    (attr.name.toLowerCase().includes('gender') ||
-                     attr.name.toLowerCase().includes('audience') ||
-                     attr.name.toLowerCase().includes('classification')) &&
-                    filters.Audience.some(audience => {
-                        const attrValue = attr.value.toLowerCase();
-                        const audienceLower = audience.toLowerCase();
-
-                        if (attrValue.includes('unisex')) {
-                            return audienceLower === 'unisex' ||
-                                   audienceLower === 'men' ||
-                                   audienceLower === 'women';
-                        }
-
-                        return attrValue.includes(audienceLower);
-                    })
-                );
-
-                if (hasAudienceMatch) return true;
-
-                const textFields = [
-                    product.modelTitle,
-                    product.modelName,
-                    product.description,
-                    product.brand
-                ].join(' ').toLowerCase();
-
-                if (textFields.includes('unisex')) {
-                    return filters.Audience.some(audience =>
-                        audience.toLowerCase() === 'unisex' ||
-                        audience.toLowerCase() === 'men' ||
-                        audience.toLowerCase() === 'women'
-                    );
-                }
-
-                return filters.Audience.some(audience =>
-                    textFields.includes(audience.toLowerCase())
-                );
-            });
-        }
-
-        // Filter by brand
-        if (filters.Brands && filters.Brands.length > 0) {
-            filtered = filtered.filter(product =>
-                filters.Brands.includes(product.brand)
-            );
-        }
-
-        // Filter by shape
-        if (filters.Shapes && filters.Shapes.length > 0) {
-            filtered = filtered.filter(product =>
-                product.frameAttributes?.some(attr =>
-                    (attr.name.toLowerCase().includes('shape') ||
-                     attr.name.toLowerCase().includes('frame')) &&
-                    filters.Shapes.some(shape =>
-                        attr.value.toLowerCase().includes(shape.toLowerCase())
-                    )
-                ) ||
-                filters.Shapes.some(shape => {
-                    const textFields = [
-                        product.modelTitle,
-                        product.modelName,
-                        product.description,
-                        product.brand
-                    ].join(' ').toLowerCase();
-                    return textFields.includes(shape.toLowerCase());
-                })
-            );
-        }
-
-        // Filter by frame type
-        if (filters["Frame Type"] && filters["Frame Type"].length > 0) {
-            filtered = filtered.filter(product =>
-                product.frameAttributes?.some(attr =>
-                    (attr.name.toLowerCase().includes('type') ||
-                     attr.name.toLowerCase().includes('frame')) &&
-                    filters["Frame Type"].some(type =>
-                        attr.value.toLowerCase().includes(type.toLowerCase())
-                    )
-                ) ||
-                filters["Frame Type"].some(type => {
-                    const textFields = [
-                        product.modelTitle,
-                        product.modelName,
-                        product.description,
-                        product.brand
-                    ].join(' ').toLowerCase();
-                    return textFields.includes(type.toLowerCase());
-                })
-            );
-        }
-
-        // Filter by frame material
-        if (filters["Frame Material"] && filters["Frame Material"].length > 0) {
-            filtered = filtered.filter(product =>
-                product.frameAttributes?.some(attr =>
-                    (attr.name.toLowerCase().includes('material') ||
-                     attr.name.toLowerCase().includes('frame')) &&
-                    filters["Frame Material"].some(material =>
-                        attr.value.toLowerCase().includes(material.toLowerCase())
-                    )
-                ) ||
-                filters["Frame Material"].some(material => {
-                    const textFields = [
-                        product.modelTitle,
-                        product.modelName,
-                        product.description,
-                        product.brand
-                    ].join(' ').toLowerCase();
-                    return textFields.includes(material.toLowerCase());
-                })
-            );
-        }
-
-        // Filter by colors
-        if (filters.Colors && filters.Colors.length > 0) {
-            filtered = filtered.filter(product =>
-                product.frameAttributes?.some(attr =>
-                    (attr.name.toLowerCase().includes('color') ||
-                     attr.name.toLowerCase().includes('colour')) &&
-                    filters.Colors.some(color =>
-                        attr.value.toLowerCase().includes(color.toLowerCase())
-                    )
-                ) ||
-                filters.Colors.some(color => {
-                    const textFields = [
-                        product.modelTitle,
-                        product.modelName,
-                        product.description,
-                        product.brand
-                    ].join(' ').toLowerCase();
-                    return textFields.includes(color.toLowerCase());
-                })
-            );
-        }
-
-        // Filter by size
-        if (filters.Sizes && filters.Sizes.length > 0) {
-            filtered = filtered.filter(product => {
-                if (product.size && Array.isArray(product.size)) {
-                    return product.size.some(size => filters.Sizes.includes(size));
-                }
-
-                const hasSizeMatch = product.frameAttributes?.some(attr =>
-                    attr.name.toLowerCase().includes('size') &&
-                    filters.Sizes.some(size =>
-                        attr.value.toLowerCase().includes(size.toLowerCase())
-                    )
-                );
-
-                if (hasSizeMatch) return true;
-
-                const textFields = [
-                    product.modelTitle,
-                    product.modelName,
-                    product.description,
-                    product.brand
-                ].join(' ').toLowerCase();
-
-                return filters.Sizes.some(size =>
-                    textFields.includes(size.toLowerCase())
-                );
-            });
-        }
-
-        return filtered;
+        setStock('all');
     };
 
     // Update filtered products when filters change
-    useEffect(() => {
-        const filtered = filterProducts(products, activeFilters);
-        setFilteredProducts(filtered);
-    }, [products, activeFilters]);
+    const filteredProducts = useMemo(() => filterCatalog(products, activeFilters), [products, activeFilters]);
 
     // Reset to page 1 whenever filters, sort, per-page, or query changes
     useEffect(() => {
         setCurrentPage(1);
-    }, [activeFilters, selectedSort, itemsPerPage, searchQuery]);
+    }, [activeFilters, selectedSort, itemsPerPage, searchQuery, stock]);
 
     // Sort products based on selected sort options
     const getSortedProducts = () => {
@@ -320,7 +104,7 @@ export default function SearchResults() {
         return sortedProducts;
     };
 
-    if (loading) {
+    if (query && initialLoading) {
         return <div className="flex justify-center items-center h-screen">Loading...</div>;
     }
 
@@ -366,16 +150,17 @@ export default function SearchResults() {
                                     Clear All
                                 </button>
                             </div>
+                            <StockFilter value={stock} onChange={setStock} />
                             <Filters
-                                productCategory='Sunglasses'
-                                onFiltersChange={handleFiltersChange}
-                                onClearAll={handleClearAllFilters}
-                                clearTrigger={clearTrigger}
+                                sections={sections}
+                                loading={optionsLoading}
+                                onFiltersChange={setActiveFilters}
+                                    clearTrigger={clearTrigger}
                             />
                         </div>
                     </div>
 
-                    <div className='flex flex-col flex-1'>
+                    <div aria-busy={refreshing} className={`flex flex-col flex-1 transition-opacity ${refreshing ? 'opacity-50 pointer-events-none' : ''}`}>
                         {/* Sort section */}
                         <div className='flex flex-row items-center gap-[2vw] md:gap-[1vw] mb-[3vw] md:mb-[1vw]'>
                             <div className='relative text-smallTextPhone md:text-smallText w-[41vw] md:w-[164px]' onClick={() => setIsHovered(!isHovered)}>
@@ -499,8 +284,13 @@ export default function SearchResults() {
                                                 <div className="text-center">
                                                     <h4 className="text-h4TextPhone md:text-h4Text font-dyeLine font-bold mb-[2vw] md:mb-[1vw]">No Products Found</h4>
                                                     <p className="text-regularTextPhone md:text-regularText font-roboto text-gray-600">
-                                                        We couldn&apos;t find any products matching your criteria.
+                                                        {stockEmptyMessage(stock) ?? "We couldn't find any products matching your criteria."}
                                                     </p>
+                                                    {stock !== 'all' && (
+                                                        <button onClick={() => setStock('all')} className='mt-[3vw] md:mt-[1vw] underline font-roboto text-regularTextPhone md:text-regularText'>
+                                                            Show all products
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                         )}

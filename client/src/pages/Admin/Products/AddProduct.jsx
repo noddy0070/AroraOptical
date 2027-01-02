@@ -8,6 +8,7 @@ import {
 } from './../../../data/glassesInformationData';
 import ImageUpload from "@/components/ImageFunctionality";
 import { ArrayInputField, AttributeSection, FormField } from "@/components/ProductFields";
+import { invalidateFilterOptions } from '@/lib/filterOptions.instance';
 
 const defaultForm = {
   modelName: '',
@@ -119,6 +120,7 @@ const AddProduct = () => {
     setSaving(true);
     try {
       const response = await api.post('/api/admin/add-product', form);
+      invalidateFilterOptions();
       if (response.status === 200 || response.status === 201) {
         toast.success('Product added successfully!');
         setForm(defaultForm);

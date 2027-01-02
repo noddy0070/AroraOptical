@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeGender, buildFilterSections, filterCatalog } from './catalogFilters.js';
+import { normalizeGender, buildFilterSections, buildOptionSections, filterCatalog } from './catalogFilters.js';
 
 const p = (over) => ({
   category: 'Sunglasses', gender: 'Unisex', brand: 'Ray Ban', price: 8000,
@@ -57,4 +57,28 @@ test('only options present in the data are offered', () => {
   assert.deepEqual(options('Sizes'), ['L', 'XL', 'XXL']);
   assert.deepEqual(options('Shapes'), ['Round']);
   assert.equal(options('Frame Material'), undefined);
+});
+
+const saved = {
+  gender: ['Man', 'Woman'], brand: ['Versace', 'Ray Ban'], shape: ['Round'], frameType: [], material: [],
+  color: ['Dark tortoise', 'Shiny black & pale gold'], size: ['XL', 'L'],
+};
+const saveOptions = (selected) => Object.fromEntries(buildOptionSections(saved, selected)
+  .map((s) => [s.id, s.options.map((o) => o.colorName ?? o)]));
+
+test('sections are built from the fetched options, hiding empty ones', () => {
+  assert.deepEqual(saveOptions(), {
+    Audience: ['Men', 'Women'], Brands: ['Ray Ban', 'Versace'], Shapes: ['Round'],
+    Colors: ['Black', 'Havana', 'Gold'], Sizes: ['L', 'XL'],
+  });
+  assert.deepEqual(buildOptionSections(null), []);
+});
+
+test('a ticked value that is gone from the data stays listed', () => {
+  assert.deepEqual(saveOptions({ 'Frame Type': ['Rimless'] })['Frame Type'], ['Rimless']);
+});
+
+test('matching ignores case and spacing, and covers frame type', () => {
+  const messy = [p({ _id: '9', brand: ' ray  ban', frameAttributes: [attr('shape ', 'cat  EYE'), attr('Frame Type', 'Full Rim')] })];
+  assert.deepEqual(ids(filterCatalog(messy, { Brands: ['Ray Ban'], Shapes: ['Cat eye'], 'Frame Type': ['Full Rim'] })), ['9']);
 });

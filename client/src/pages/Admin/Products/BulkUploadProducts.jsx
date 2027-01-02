@@ -3,6 +3,7 @@ import { api } from '@/lib/axios';
 import * as XLSX from "xlsx";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import { invalidateFilterOptions } from '@/lib/filterOptions.instance';
 
 const REQUIRED_FIELDS = ["Category", "Model Name", "Model Number", "Color Code", "Brand", "Gender", "Price"];
 
@@ -131,6 +132,7 @@ const BulkUploadProducts = () => {
           '/api/admin/bulk-add-products',
           { products }
         );
+        invalidateFilterOptions();
 
         if (response.data?.success) {
           setStatusType('success');
