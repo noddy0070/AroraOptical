@@ -1,6 +1,7 @@
 import React, { useState,useEffect} from 'react';
 import axios from 'axios';
 import { api } from '@/lib/axios';
+import { moveItem } from '@/lib/moveItem';
 
 const CLOUDINARY_URL = 'https://api.cloudinary.com/v1_1/dohfbsepn/image/upload';
 const CLOUDINARY_UPLOAD_PRESET = 'AroraOpticals'; // Set this in your Cloudinary dashboard.
@@ -13,6 +14,10 @@ const ImageUpload = ({uploadedImages, setUploadedImages, onImageRemove}) => {
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [uploadSuccess, setUploadSuccess] = useState(null);
+  const [dragIndex, setDragIndex] = useState(null);
+
+  // The saved array order is the order shoppers see; the first image is the main one.
+  const moveImage = (from, to) => setUploadedImages((prev) => moveItem(prev, from, to));
 
   const handleFileChange = (e) => {
     const files = Array.from(e.target.files);
@@ -134,9 +139,28 @@ const ImageUpload = ({uploadedImages, setUploadedImages, onImageRemove}) => {
           {uploadedImages.length > 0 && (
             <div>
               <p className="text-smallText text-gray-500 font-bold text-left mb-[.5vw]">Uploaded Images</p>
+              <p className="text-smallText text-gray-500 text-left mb-[.5vw]">
+                Drag an image, or use the arrows, to change its position. The first image is the main one on the product page.
+              </p>
               <div className="flex flex-wrap gap-[1vw]">
                 {uploadedImages.map((image, index) => (
-                  <div key={index} className="relative border-dashed border-2 border-gray-300 rounded-[.5vw]">
+                  <div
+                    key={image}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', image); // Firefox needs data to start a drag
+                      setDragIndex(index);
+                    }}
+                    onDragOver={(e) => { if (dragIndex !== null) e.preventDefault(); }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      moveImage(dragIndex, index);
+                      setDragIndex(null);
+                    }}
+                    onDragEnd={() => setDragIndex(null)}
+                    className={`relative border-dashed border-2 rounded-[.5vw] cursor-move ${dragIndex === index ? 'opacity-40 border-blue-600' : 'border-gray-300'}`}
+                  >
                     <img
                       src={image}
                       loading="lazy"
@@ -150,6 +174,27 @@ const ImageUpload = ({uploadedImages, setUploadedImages, onImageRemove}) => {
                     >
                       ×
                     </button>
+                    <span className="absolute top-1 left-1 px-[.5vw] rounded-full bg-white shadow text-smallText font-bold">
+                      {index === 0 ? '1 · Main' : index + 1}
+                    </span>
+                    <div className="absolute bottom-1 inset-x-1 flex justify-between">
+                      {[
+                        { label: 'Move earlier', symbol: '←', to: index - 1 },
+                        { label: 'Move later', symbol: '→', to: index + 1 },
+                      ].map(({ label, symbol, to }) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => moveImage(index, to)}
+                          disabled={to < 0 || to >= uploadedImages.length}
+                          aria-label={`${label}: image ${index + 1}`}
+                          title={label}
+                          className="w-[2vw] h-[2vw] rounded-full bg-white shadow font-bold disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          {symbol}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>
