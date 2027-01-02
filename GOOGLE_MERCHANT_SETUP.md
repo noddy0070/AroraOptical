@@ -47,6 +47,17 @@ Optional:
 | `MERCHANT_CURRENCY` | `INR` | |
 | `MERCHANT_DATA_SOURCE_ID` | found or created | Use an existing API data source |
 
+## Vercel
+
+In the API project → Settings → Environment Variables, add:
+
+- `GOOGLE_SERVICE_ACCOUNT_KEY_JSON`: paste the whole key file, from `{` to `}`. It is used instead of
+  `GOOGLE_SERVICE_ACCOUNT_KEY_PATH` when both are set.
+- `GOOGLE_MERCHANT_ACCOUNT_ID`, `STORE_BASE_URL`, `PRODUCT_PATH_TEMPLATE`, and any optional settings
+  above that you use locally.
+
+Redeploy afterwards. Then check `GET /api/merchant/connection` while logged in as an admin.
+
 ## Keeping listings current
 
 Google expires API products after 30 days. Run `npm run merchant:sync -- --all` daily (cron or Task
@@ -100,6 +111,6 @@ POST /api/merchant/products/sync-all
 - One listing per product. Products with several sizes are not split into size variants.
 - No barcode fields exist. Add general attributes named `GTIN` or `MPN` to send them.
 - A product that becomes invalid after being listed keeps its old listing until fixed or removed.
-- The key file is git-ignored, so a Git-based Vercel deployment will not have it, and the endpoints
-  there return a `CONFIG` error.
+- The key file is git-ignored, so a Git-based Vercel deployment will not have it. On Vercel, set
+  `GOOGLE_SERVICE_ACCOUNT_KEY_JSON` to the file's full contents instead (see below).
 - On serverless hosting, background auto-sync may be cut off. The daily run picks up what was missed.

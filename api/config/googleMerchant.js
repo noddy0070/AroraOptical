@@ -42,24 +42,32 @@ export const getMerchantConfig = () => {
   };
 };
 
-const loadCredentials = () => {
+const readKeyFile = () => {
   const configured = process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH;
-  if (!configured) throw configError('GOOGLE_SERVICE_ACCOUNT_KEY_PATH is not set');
+  if (!configured) {
+    throw configError('Set GOOGLE_SERVICE_ACCOUNT_KEY_JSON or GOOGLE_SERVICE_ACCOUNT_KEY_PATH');
+  }
 
   const keyPath = path.resolve(API_ROOT, configured);
   if (!fs.existsSync(keyPath)) {
     throw configError(`Service account key file not found at ${configured}`);
   }
+  return fs.readFileSync(keyPath, 'utf8');
+};
+
+// Hosts without the git-ignored key file (Vercel) put its contents in GOOGLE_SERVICE_ACCOUNT_KEY_JSON.
+const loadCredentials = () => {
+  const raw = process.env.GOOGLE_SERVICE_ACCOUNT_KEY_JSON?.trim() || readKeyFile();
 
   let key;
   try {
-    key = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
+    key = JSON.parse(raw);
   } catch {
     // The parse error is dropped on purpose: it can quote file contents.
-    throw configError('Service account key file is not valid JSON');
+    throw configError('Service account key is not valid JSON');
   }
-  if (key.type !== 'service_account' || !key.client_email || !key.private_key) {
-    throw configError('Key file is not a service account key (type, client_email, private_key required)');
+  if (key?.type !== 'service_account' || !key.client_email || !key.private_key) {
+    throw configError('Not a service account key (type, client_email, private_key required)');
   }
   return key;
 };

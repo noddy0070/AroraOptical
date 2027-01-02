@@ -4,7 +4,7 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "test": "node --test utils/roles.test.js utils/prescriptionData.test.js utils/pagination.test.js controllers/prescription.controller.test.js controllers/order.controller.test.js controllers/user.controller.test.js middleware/authorize.test.js services/merchant.test.js utils/inventory.test.js controllers/cart.stock.test.js controllers/order.stock.test.js controllers/product.stock.test.js utils/filterOptions.test.js utils/listingQuery.test.js controllers/product.listing.test.js",
+    "test": "node --test utils/roles.test.js utils/prescriptionData.test.js utils/pagination.test.js controllers/prescription.controller.test.js controllers/order.controller.test.js controllers/user.controller.test.js middleware/authorize.test.js services/merchant.test.js config/googleMerchant.test.jsutils/inventory.test.js controllers/cart.stock.test.js controllers/order.stock.test.js controllers/product.stock.test.js utils/filterOptions.test.js utils/listingQuery.test.js controllers/product.listing.test.js",
     "merchant:check": "node jobs/merchantSyncJob.js --check",
     "merchant:sync": "node jobs/merchantSyncJob.js",
     "dev": "nodemon index.js",
