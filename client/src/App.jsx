@@ -38,6 +38,7 @@ import Cart from "./pages/Product/Cart.jsx";
 import Checkout from "./pages/Product/Checkout.jsx";
 import OrderDetails from "./pages/Product/OrderDetails.jsx";
 import ShopURL from "./Routes/shopRoutes.jsx";
+import ShopAll from "./pages/Shop/ShopAll.jsx";
 import Lens from "./pages/Lens/Lens.jsx";
 import BookingForm from "./components/EyeTest/BookingForm.jsx";
 
@@ -307,6 +308,14 @@ export default function App() {
         element={
           <Page title="Arora Opticals | Reset password">
             <ResetPassword />
+          </Page>
+        }
+      />
+      <Route
+        path="/shop"
+        element={
+          <Page title="Arora Opticals | Shop All Eyewear">
+            <ShopAll />
           </Page>
         }
       />

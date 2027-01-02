@@ -1,4 +1,4 @@
-import {useState, useEffect} from 'react';
+import {Fragment, useState, useEffect} from 'react';
 import {Size as size, Colors as color, Material as frameMaterial, Type as frameType, Shape as shapes, GlassesBrand, LensBrand, AccessoriesBrand, AccessoriesType, Wearability, LensType, CategoryOfLens} from '../data/glassesInformationData'
 
 /**
@@ -9,15 +9,19 @@ import {Size as size, Colors as color, Material as frameMaterial, Type as frameT
  * @param {Function} props.onClearAll - Callback when clear all is clicked
  * @param {boolean} props.clearTrigger - Trigger to clear all filters
  * @param {string} props.productCategory - Product category ('Sunglasses', 'Eyeglasses', 'Accessories', 'Contact Lenses')
+ * @param {Array<{id: string, options: Array}>} [props.sections] - Explicit filter sections; replaces the per-category ones
  * 
  * Filter categories:
  * - Sunglasses/Eyeglasses: Audience, Brands, Shapes, Frame Type, Frame Material, Colors, Sizes
  * - Accessories: Brands, Accessories Type
  * - Contact Lenses: Brands, Wearability, Lens Type, Category Of Lens
  */
- export default  function Filters({ onFiltersChange, onClearAll, clearTrigger, productCategory = 'Sunglasses'}) {
+ export default  function Filters({ onFiltersChange, onClearAll, clearTrigger, productCategory = 'Sunglasses', sections}) {
      // Function to get initial filter structure based on category
      const getInitialFilterState = (category) => {
+         if (sections) {
+             return Object.fromEntries(sections.map(({id}) => [id, []]));
+         }
          switch(category) {
              case 'Sunglasses':
              case 'Eyeglasses':
@@ -144,6 +148,9 @@ import {Size as size, Colors as color, Material as frameMaterial, Type as frameT
   };
     // Function to render filters based on category
     const renderFiltersByCategory = () => {
+        if (sections) {
+            return sections.map(({id, options}) => <Fragment key={id}>{renderFilterOptions(options, id)}</Fragment>);
+        }
         switch(productCategory) {
             case 'Sunglasses':
             case 'Eyeglasses':

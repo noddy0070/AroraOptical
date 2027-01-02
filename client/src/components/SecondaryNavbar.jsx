@@ -297,8 +297,9 @@ export default function SecondaryNavbar() {
         <div className='relative flex flex-row w-full items-center gap-[2vw]'>
           <div className='flex-row hidden md:flex font-bold'>
             <div className="relative">
-              <TransitionLink to="/shop/sunglasses/new-arrivals">
+              <TransitionLink to="/shop">
               <button 
+                onClick={()=>setActiveDropdown(null)}
                 onMouseEnter={() => handleDropdownEnter('shop')}
                 onMouseLeave={handleDropdownLeave}
                 className="pr-[1vw] text-regularText py-[1vw] focus:outline-none hover:underline hover:text-gray-500 transtion-all duration-300"
@@ -505,6 +506,10 @@ export default function SecondaryNavbar() {
         <ShoppingBag size={18} />
         <h3 className="text-regularTextPhone font-bold">Shop</h3>
       </div>
+
+      <TransitionLink to="/shop">
+        <p className="sidebar-link" onClick={() => setIsMobileMenuOpen(false)}>Shop All Eyewear</p>
+      </TransitionLink>
 
       {/* ------------------- SUNGLASSES DROPDOWN ------------------- */}
       <div className="flex flex-col">
