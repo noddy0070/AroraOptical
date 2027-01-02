@@ -5,7 +5,7 @@
 
 // ========== REACT AND ROUTING IMPORTS ==========
 import {BrowserRouter,Routes, Route,useLocation } from "react-router-dom";
-import {useState,useEffect} from "react";
+import {useState,useEffect,lazy,Suspense} from "react";
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -15,77 +15,80 @@ import SecondaryNavbar from './components/SecondaryNavbar.jsx'
 import Footer from "./components/footer.jsx";
 
 // ========== PUBLIC PAGES ==========
-import Home from "./pages/Home/Home";
-import Product from "./pages/Product/Product";
-import Blog from "./pages/Blog";
-import BlogPost from "./pages/BlogPost";
-import FeeEyeTest from "./pages/Home/Sections/FreeEyeTest";
-import AboutUs from "./pages/About-us.jsx";
-import ThankYou from "./pages/Product/ThankYou";
-import PaymentFailed from "./pages/Product/PaymentFailed";
-import Accessories from "./pages/Shop/Accessories.jsx";
 import SearchResults from "./pages/Search/SearchResults.jsx";
 
 // ========== AUTHENTICATION PAGES ==========
-import Signup from "./pages/Auth/SignUp";
-import Login from "./pages/Auth/Login.jsx"
-import ForgotPassword from "./pages/Auth/ForgotPassword.jsx";
-import ResetPassword from "./pages/Auth/ResetPassword.jsx";
 
 // ========== USER PAGES (PROTECTED) ==========
-import Settings from "./pages/Settings/Setting.jsx";
-import Cart from "./pages/Product/Cart.jsx";
-import Checkout from "./pages/Product/Checkout.jsx";
-import OrderDetails from "./pages/Product/OrderDetails.jsx";
 import ShopURL from "./Routes/shopRoutes.jsx";
 import ShopAll from "./pages/Shop/ShopAll.jsx";
-import Lens from "./pages/Lens/Lens.jsx";
-import BookingForm from "./components/EyeTest/BookingForm.jsx";
 
 // ========== ADMIN PAGES ==========
-import DashBoard from "./pages/Admin/Dashboard.jsx";
-import AdminHome from "./pages/Admin/Home.jsx";
 
 // ========== ADMIN - PRODUCT MANAGEMENT ==========
-import Products from "./pages/Admin/Products/Products.jsx";
-import AddProduct from "./pages/Admin/Products/AddProduct.jsx";
-import EditProduct from "./pages/Admin/Products/EditProduct.jsx";
-import BulkUploadProducts from "./pages/Admin/Products/BulkUploadProducts.jsx";
-import GoogleMerchant from "./pages/Admin/Products/GoogleMerchant.jsx";
 
 // ========== ADMIN - ORDER MANAGEMENT ==========
-import Shopping from "./pages/Admin/Shopping.jsx";
-import OrderManagement from "./pages/Admin/OrderManagement.jsx";
 
 // ========== ADMIN - USER MANAGEMENT ==========
-import User from "./pages/Admin/Users/User.jsx";
-import AddUser from "./pages/Admin/Users/AddUser.jsx";
-import ViewUser from './pages/Admin/Users/ViewUser.jsx';
 
 // ========== ADMIN - ANALYTICS & SEARCH ==========
-import Trending from "./pages/Admin/Trending.jsx";
-import Search from "./pages/Admin/Search.jsx";
 
 // ========== ADMIN - SYSTEM MANAGEMENT ==========
-import Attributes from "./pages/Admin/Attributes.jsx";
-import EyeTestManagement from "./pages/Admin/EyeTestManagement.jsx";
 
 // ========== ADMIN - POLICY MANAGEMENT ==========
-import CancellationPolicy from "./pages/Admin/CancellationPolicy.jsx";
-import PrivacyPolicyAdmin from "./pages/Admin/PrivacyPolicy.jsx";
-import ShippingPolicyAdmin from "./pages/Admin/ShippingPolicy.jsx";
-import TermsAndConditionsAdmin from "./pages/Admin/TermsAndConditions.jsx";
 
 // ========== POLICY PAGES (PUBLIC) ==========
-import PrivacyPolicy from "./pages/Policies/PrivacyPolicy.jsx";
-import ContactUs from "./pages/Policies/ContactUs.jsx";
-import RefundPolicy from "./pages/Policies/RefundPolicy.jsx";
-import ShippingPolicy from "./pages/Policies/ShippingPolicy.jsx";
-import TermsAndConditions from "./pages/Policies/TermsAndConditions.jsx";
 
 // ========== UTILITIES & PROVIDERS ==========
 import {ProtectedRoute} from "./providers/RoutesProvider.jsx";
 import ScrollToTop from "./Routes/ScrollToTop.jsx";
+
+// ========== LOADED ON DEMAND ==========
+// Each of these is fetched the first time its route is opened, keeping the first download small.
+const Home = lazy(() => import("./pages/Home/Home"));
+const Product = lazy(() => import("./pages/Product/Product"));
+const Blog = lazy(() => import("./pages/Blog"));
+const BlogPost = lazy(() => import("./pages/BlogPost"));
+const FeeEyeTest = lazy(() => import("./pages/Home/Sections/FreeEyeTest"));
+const AboutUs = lazy(() => import("./pages/About-us.jsx"));
+const ThankYou = lazy(() => import("./pages/Product/ThankYou"));
+const PaymentFailed = lazy(() => import("./pages/Product/PaymentFailed"));
+const Accessories = lazy(() => import("./pages/Shop/Accessories.jsx"));
+const Signup = lazy(() => import("./pages/Auth/SignUp"));
+const Login = lazy(() => import("./pages/Auth/Login.jsx"));
+const ForgotPassword = lazy(() => import("./pages/Auth/ForgotPassword.jsx"));
+const ResetPassword = lazy(() => import("./pages/Auth/ResetPassword.jsx"));
+const Settings = lazy(() => import("./pages/Settings/Setting.jsx"));
+const Cart = lazy(() => import("./pages/Product/Cart.jsx"));
+const Checkout = lazy(() => import("./pages/Product/Checkout.jsx"));
+const OrderDetails = lazy(() => import("./pages/Product/OrderDetails.jsx"));
+const Lens = lazy(() => import("./pages/Lens/Lens.jsx"));
+const BookingForm = lazy(() => import("./components/EyeTest/BookingForm.jsx"));
+const DashBoard = lazy(() => import("./pages/Admin/Dashboard.jsx"));
+const AdminHome = lazy(() => import("./pages/Admin/Home.jsx"));
+const Products = lazy(() => import("./pages/Admin/Products/Products.jsx"));
+const AddProduct = lazy(() => import("./pages/Admin/Products/AddProduct.jsx"));
+const EditProduct = lazy(() => import("./pages/Admin/Products/EditProduct.jsx"));
+const BulkUploadProducts = lazy(() => import("./pages/Admin/Products/BulkUploadProducts.jsx"));
+const GoogleMerchant = lazy(() => import("./pages/Admin/Products/GoogleMerchant.jsx"));
+const Shopping = lazy(() => import("./pages/Admin/Shopping.jsx"));
+const OrderManagement = lazy(() => import("./pages/Admin/OrderManagement.jsx"));
+const User = lazy(() => import("./pages/Admin/Users/User.jsx"));
+const AddUser = lazy(() => import("./pages/Admin/Users/AddUser.jsx"));
+const ViewUser = lazy(() => import("./pages/Admin/Users/ViewUser.jsx"));
+const Trending = lazy(() => import("./pages/Admin/Trending.jsx"));
+const Search = lazy(() => import("./pages/Admin/Search.jsx"));
+const Attributes = lazy(() => import("./pages/Admin/Attributes.jsx"));
+const EyeTestManagement = lazy(() => import("./pages/Admin/EyeTestManagement.jsx"));
+const CancellationPolicy = lazy(() => import("./pages/Admin/CancellationPolicy.jsx"));
+const PrivacyPolicyAdmin = lazy(() => import("./pages/Admin/PrivacyPolicy.jsx"));
+const ShippingPolicyAdmin = lazy(() => import("./pages/Admin/ShippingPolicy.jsx"));
+const TermsAndConditionsAdmin = lazy(() => import("./pages/Admin/TermsAndConditions.jsx"));
+const PrivacyPolicy = lazy(() => import("./pages/Policies/PrivacyPolicy.jsx"));
+const ContactUs = lazy(() => import("./pages/Policies/ContactUs.jsx"));
+const RefundPolicy = lazy(() => import("./pages/Policies/RefundPolicy.jsx"));
+const ShippingPolicy = lazy(() => import("./pages/Policies/ShippingPolicy.jsx"));
+const TermsAndConditions = lazy(() => import("./pages/Policies/TermsAndConditions.jsx"));
 
 /**
  * Page Component - Sets document title for each route
@@ -266,6 +269,7 @@ export default function App() {
      {/* Navigation Layout - Controls when to show/hide navbars */}
      <Layout />
 
+    <Suspense fallback={<div role='status' className='flex justify-center items-center min-h-screen'>Loading...</div>}>
     <Routes>
 
       {/* ========== PUBLIC ROUTES ========== */}
@@ -692,6 +696,7 @@ export default function App() {
       </Route>
      
     </Routes>
+    </Suspense>
     
     {/* Footer Layout - Controls when to show/hide footer */}
     <Layout2/>

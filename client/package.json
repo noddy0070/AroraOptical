@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test src/lib/productStore.test.mjs src/lib/inventory.test.mjs src/lib/profileForm.test.mjs src/lib/catalogFilters.test.mjs src/lib/moveItem.test.mjs src/lib/imageZoom.test.mjs src/lib/stockFilter.test.mjs src/lib/filterOptionsStore.test.mjs",
+    "test": "node --test src/lib/productStore.test.mjs src/lib/inventory.test.mjs src/lib/profileForm.test.mjs src/lib/catalogFilters.test.mjs src/lib/moveItem.test.mjs src/lib/imageZoom.test.mjs src/lib/stockFilter.test.mjs src/lib/filterOptionsStore.test.mjs src/lib/listingCache.test.mjs src/lib/cloudinary.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

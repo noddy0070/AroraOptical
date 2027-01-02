@@ -6,6 +6,8 @@ import { formatINR } from '@/components/IntToPrice';
 import { useSelector } from 'react-redux';
 import { api } from '@/lib/axios';
 import { useNavigate } from 'react-router-dom';
+import fetchWishlist from '@/lib/wishlist';
+import { resizedImage } from '@/lib/cloudinary';
 
 export default function AccessoriesItem({comapny, price, image, rating, title, colour, productId}) {
     const [hover, setHover] = useState(false);
@@ -19,8 +21,7 @@ export default function AccessoriesItem({comapny, price, image, rating, title, c
         const checkWishlist = async () => {
             if (isAuthenticated && user) {
                 try {
-                    const response = await api.get(`/api/user/wishlist/${user._id}`, {
-                    });
+                    const response = await fetchWishlist(user._id);
                     if (response.data.success) {
                         const isInList = response.data.wishlist.some(item => item._id === productId);
                         setIsInWishlist(isInList);
@@ -73,7 +74,7 @@ export default function AccessoriesItem({comapny, price, image, rating, title, c
                             transform: hover ? 'scale(1.25)' : 'scale(1)',
                             transition: 'transform 0.3s ease-in-out'
                         }} 
-                        src={image} 
+                        src={resizedImage(image, 480)} 
                         alt={title}
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                         className='object-cover z-[0] overflow-hidden max-h-[69.25vw] md:max-h-[17.3125vw] transition-transform duration-700 cursor-pointer clickable w-[100%] h-[69.25vw] md:h-[17.3125vw] rounded-t-[5vw] md:rounded-t-[1.25vw] mb-[2vw] md:mb-[.5vw] blur-load image-loading'

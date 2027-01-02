@@ -12,6 +12,7 @@ export default function useStockFilter() {
             const next = new URLSearchParams(current);
             if (parseStock(value) === 'all') next.delete('stock');
             else next.set('stock', value);
+            next.delete('page'); // a different set of products starts at its first page
             return next;
         }, { replace: true });
     }, [setSearchParams]);

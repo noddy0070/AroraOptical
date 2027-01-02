@@ -4,18 +4,16 @@ import ProductResults from './ProductResults.jsx';
 import useListingControls from './useListingControls';
 import Filters from '../../components/Filters.jsx';
 import useListingProducts from './useListingProducts';
-import useStockFilter from './useStockFilter';
 import StockFilter from '@/components/StockFilter.jsx';
 import useFilterOptions from './useFilterOptions';
-import { buildOptionSections, filterCatalog } from '@/lib/catalogFilters';
+import { buildOptionSections } from '@/lib/catalogFilters';
 import { stockEmptyMessage } from '@/lib/stockFilter';
 import { TransitionLink } from '@/Routes/TransitionLink';
-import shopBanner1 from '../../assets/images/banners/shop-banner-1.png';
+import shopBanner1 from '../../assets/images/banners/shop-banner-1.webp';
 
 export default function Shop({category, audience}) {
     const controls = useListingControls();
-    const [stock, setStock] = useStockFilter();
-    const [activeFilters, setActiveFilters] = useState({});
+    const { stock, setStock, filters: activeFilters, onFiltersChange } = controls;
     const [clearTrigger, setClearTrigger] = useState(0);
     const { options, loading: optionsLoading } = useFilterOptions();
     const sections = useMemo(() => buildOptionSections(options, activeFilters), [options, activeFilters]);
@@ -28,23 +26,19 @@ export default function Shop({category, audience}) {
     const isAccessories = audienceKey === "accessories";
 
     // Public shop listing should use public product API (admin routes require auth)
-    const { products, initialLoading, refreshing, error } = useListingProducts('/api/product/get', {
+    const listing = useListingProducts('/api/product/get', {
         category: category,
         gender: isNewArrivals || isBestsellers || audienceKey === "everyone" || audienceKey === "glasses" ? "" : audienceKey,
         newArrivals: isNewArrivals ? "true" : "false",
         bestsellers: isBestsellers ? "true" : "false",
         accessories: isAccessories ? "true" : "false"
-    }, stock);
+    }, controls);
 
     // Handle clear all filters
     const handleClearAllFilters = () => {
-        setActiveFilters({});
+        controls.clearFilters();
         setClearTrigger(prev => prev + 1); // Trigger clear in Filters component
-        setStock('all');
     };
-
-    // Update filtered products when filters change
-    const filteredProducts = useMemo(() => filterCatalog(products, activeFilters), [products, activeFilters]);
 
     function formatCategoryName(category) {
         return category
@@ -54,14 +48,6 @@ export default function Shop({category, audience}) {
     }
 
     
-    if (initialLoading) {
-        return <div className="flex justify-center items-center h-screen">Loading...</div>;
-    }
-
-    if (error) {
-        return <div className="text-red-600 text-center">Error fetching products</div>;
-    }
-
     return (
         <div className=''>
             <div className='relative w-full  md:h-[25.25vw]'>
@@ -98,15 +84,15 @@ export default function Shop({category, audience}) {
                             sections={sections}
                             loading={optionsLoading}
                             productCategory={category}
-                            onFiltersChange={setActiveFilters}
+                            onFiltersChange={onFiltersChange}
                             clearTrigger={clearTrigger}
                         />
                     </div>
                 </div>
 
-                <div aria-busy={refreshing} className={`flex flex-col flex-1 transition-opacity ${refreshing ? 'opacity-50 pointer-events-none' : ''}`}>
+                <div className='flex flex-col flex-1'>
                     <ProductResults
-                        products={filteredProducts}
+                        listing={listing}
                         controls={controls}
                         emptyMessage={stockEmptyMessage(stock)}
                         emptyAction={stock !== 'all' && (

@@ -15,7 +15,10 @@ const setup = (t) => {
   const queries = [];
   t.mock.method(Product, 'find', (query) => {
     queries.push(query);
-    const chain = { sort: () => chain, limit: () => chain, then: (resolve) => resolve([]) };
+    const chain = {
+      sort: () => chain, skip: () => chain, limit: () => chain, select: () => chain, lean: () => chain,
+      then: (resolve) => resolve([]),
+    };
     return chain;
   });
   t.mock.method(Product, 'findOne', async () => null);

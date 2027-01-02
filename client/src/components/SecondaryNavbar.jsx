@@ -7,6 +7,7 @@ import MenuIcon from "../assets/images/icons/MenuIcon.png"
 import logo from '../assets/images/AroraOpticalLogo.png';
 import { TransitionLink } from '../Routes/TransitionLink';
 import { useSelector } from 'react-redux';
+import { resizedImage } from '@/lib/cloudinary';
 import { api } from '@/lib/axios';
 import navbarDropdown from '../assets/images/navbarDropDown.png'
 import { useNavigate } from 'react-router-dom';
@@ -89,7 +90,7 @@ export default function SecondaryNavbar() {
     setIsSearching(true);
     try {
       const response = await api.get('/api/product/search', {
-        params: { q: searchTerm, limit: 8 },
+        params: { q: searchTerm, page: 1, limit: 8 },
       });
 
 
@@ -374,7 +375,8 @@ export default function SecondaryNavbar() {
                         >
                           <div className='flex items-center gap-[2vw] md:gap-[0.5vw]'>
                             <img 
-                              src={product.images[0]} 
+                              src={resizedImage(product.images[0], 96)}
+                              loading='lazy'
                               alt={product.modelTitle}
                               className='w-[8vw] h-[8vw] md:w-[2vw] md:h-[2vw] object-cover rounded-[0.5vw]'
                             />

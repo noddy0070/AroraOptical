@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFilterOptionsStore, FILTER_OPTIONS_KEY, FILTER_OPTIONS_TTL_MS } from './filterOptionsStore.js';
 
-const options = (brand) => ({ gender: [], brand: [brand], shape: [], frameType: [], material: [], color: [], size: [] });
+const options = (brand) => ({ category: [], price: [], gender: [], brand: [brand], shape: [], frameType: [], material: [], color: [], size: [] });
 
 const memory = () => {
   const map = new Map();
@@ -28,7 +28,7 @@ test('fetches once, stores it, and a reload reuses it', async () => {
   const ctx = setup();
   assert.equal(ctx.store.peek(), null);
   assert.deepEqual(await ctx.store.load(), options('A'));
-  assert.deepEqual(JSON.parse(ctx.storage.getItem(FILTER_OPTIONS_KEY)), { version: 1, fetchedAt: 1000, data: options('A') });
+  assert.deepEqual(JSON.parse(ctx.storage.getItem(FILTER_OPTIONS_KEY)), { version: 2, fetchedAt: 1000, data: options('A') });
   const reloaded = ctx.make();
   assert.deepEqual(reloaded.peek(), options('A'));
   await reloaded.load();
@@ -71,7 +71,7 @@ test('with nothing saved, a failure is reported and the next load retries', asyn
 });
 
 test('corrupted or outdated entries are ignored', async () => {
-  for (const raw of ['{oops', 'null', '{"version":0,"fetchedAt":1000,"data":{}}', '{"version":1,"fetchedAt":1000,"data":{"brand":[1]}}']) {
+  for (const raw of ['{oops', 'null', '{"version":1,"fetchedAt":1000,"data":{}}', '{"version":2,"fetchedAt":1000,"data":{"brand":[1]}}']) {
     const ctx = setup();
     ctx.storage.setItem(FILTER_OPTIONS_KEY, raw);
     assert.equal(ctx.store.peek(), null);

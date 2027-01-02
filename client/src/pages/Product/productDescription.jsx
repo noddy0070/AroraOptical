@@ -7,6 +7,7 @@ import './product.css';
 import ProductImageGallery from '@/components/product-gallery/ProductImageGallery';
 import { renderStars } from '@/components/RenderStarts';
 import { toast } from 'react-toastify';
+import { resizedImage } from '@/lib/cloudinary';
 import { api } from '@/lib/axios';
 import { formatINR } from '@/components/IntToPrice';
 import { TransitionLink } from '@/Routes/TransitionLink';
@@ -411,7 +412,7 @@ export default function ProductDescription({productToDisplay}){
                                 return (
                                 variant._id==productToDisplay._id?
                                 <div key={index} className={`rounded-[2vw] md:rounded-[8px] w-[50vw] md:w-[12.5vw] p-[3vw] md:p-[12px] bg-white border-[1px] flex-shrink-0 ${variant._id==productToDisplay._id?"border-black":""}`}>
-                                   <img className='w-full md:w-[10vw] h-[30vw] md:h-[6vw] object-cover mx-auto mb-[2vw] md:mb-[8px]' src={variant.images[0]} />
+                                   <img className='w-full md:w-[10vw] h-[30vw] md:h-[6vw] object-cover mx-auto mb-[2vw] md:mb-[8px]' src={resizedImage(variant.images[0], 240)} loading='lazy' />
                                    {colorAttribute && (
                                         <div className='w-full flex justify-between items-start gap-[2vw] md:gap-[8px] mb-[2vw] md:mb-[8px] text-smallTextPhone md:text-smallText'>
                                             <span className='whitespace-nowrap flex-shrink-0'>Color</span>
@@ -428,7 +429,7 @@ export default function ProductDescription({productToDisplay}){
                                 </div>
                                 :<TransitionLink to={`/product/${variant._id}`}>
                                 <div className={`rounded-[2vw] md:rounded-[8px] w-[50vw] md:w-[12.5vw] p-[3vw] md:p-[12px] border-[1px] bg-white flex-shrink-0`}>
-                                   <img className='w-full md:w-[10vw] h-[30vw] md:h-[6vw] object-cover mx-auto mb-[2vw] md:mb-[8px]' src={variant.images[0]} />
+                                   <img className='w-full md:w-[10vw] h-[30vw] md:h-[6vw] object-cover mx-auto mb-[2vw] md:mb-[8px]' src={resizedImage(variant.images[0], 240)} loading='lazy' />
                                    {colorAttribute && (
                                     <div className='w-full flex justify-between items-start gap-[2vw] md:gap-[8px] mb-[2vw] md:mb-[8px] text-smallTextPhone md:text-smallText'>
                                         <span className='whitespace-nowrap flex-shrink-0'>Color</span>
@@ -702,7 +703,7 @@ export default function ProductDescription({productToDisplay}){
                             <div className='relative bg-white rounded-[2.5vw] md:rounded-[10px] overflow-hidden border border-gray-200'>
                                 <div className='relative aspect-w-1 aspect-h-1'>
                                     <img
-                                        src={product.images[0]}
+                                        src={resizedImage(product.images[0], 480)}
                                         alt={product.modelTitle}
                                         className='w-full h-full object-cover clickable'
                                     />

@@ -1,40 +1,76 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@/lib/axios';
+import listingCache from '@/lib/listingCache.instance';
+import { CARD_SIZES, CARD_WIDTHS, imageSrcSet } from '@/lib/cloudinary';
 
-const NONE = [];
+const SORT_IDS = {
+    'Price: Low to High': 'price_asc',
+    'Price: High to Low': 'price_desc',
+    'Newest Arrivals': 'newest',
+    'Best Sellers': 'best',
+};
 
-// Loads a listing, re-asking the server when the stock choice changes. Pass url = null to wait.
-//   initialLoading: nothing to show yet for this listing
-//   refreshing: the previous stock choice's products are still showing while new ones load
-export default function useListingProducts(url, params, stock) {
-    const [result, setResult] = useState({ key: '', listing: '', products: NONE, error: false });
+// Warms the browser cache with the next page's pictures, behind everything else.
+const preloadImages = ({ products }) => products.forEach(({ images }) => {
+    const srcSet = imageSrcSet(images?.[0], CARD_WIDTHS);
+    if (!srcSet) return;
+    const image = new Image();
+    image.fetchPriority = 'low';
+    image.sizes = CARD_SIZES;
+    image.srcset = srcSet;
+});
+
+// One page of a listing from the server, then the following page in the background.
+// Pass url = null to wait.
+export default function useListingProducts(url, baseParams, controls) {
+    const { page, itemsPerPage, stock, filters, selectedSort } = controls;
+    const params = {
+        ...baseParams,
+        page,
+        limit: itemsPerPage,
+        ...(stock !== 'all' && { stock }),
+        ...(Object.keys(filters).length && { filters: JSON.stringify(filters) }),
+        ...(selectedSort.length && { sort: selectedSort.map((label) => SORT_IDS[label]).join(',') }),
+    };
+    const key = url ? JSON.stringify([url, params]) : '';
+    const [result, setResult] = useState({ key: '', data: null, error: false });
     const [attempt, setAttempt] = useState(0);
-    const listing = JSON.stringify([url, params]);
-    const key = JSON.stringify([listing, stock, attempt]);
 
     useEffect(() => {
-        const [requestUrl, requestParams] = JSON.parse(listing);
-        if (!requestUrl) return undefined;
-        const controller = new AbortController(); // a late reply for an old choice is dropped
-        const settle = (products, error) => {
-            if (!controller.signal.aborted) setResult({ key, listing, products, error });
-        };
-        api.get(requestUrl, { params: stock === 'all' ? requestParams : { ...requestParams, stock }, signal: controller.signal })
-            .then(({ data }) => (data.success ? settle(data.products, false) : settle(NONE, true)))
-            .catch((err) => {
-                if (controller.signal.aborted) return;
-                console.error('Error fetching products:', err);
-                settle(NONE, true);
-            });
-        return () => controller.abort();
-    }, [key, listing, stock]);
+        if (!key) return undefined;
+        const [requestUrl, requestParams] = JSON.parse(key);
+        const request = { url: requestUrl, params: requestParams };
+        let active = true; // a late reply for an old choice is ignored
 
-    const current = result.listing === listing;
+        listingCache.retain(request);
+        listingCache.load(request).then((data) => {
+            if (!active) return;
+            setResult({ key, data, error: false });
+            if (!data.pagination.hasNextPage) return;
+            listingCache.load({ url: requestUrl, params: { ...requestParams, page: requestParams.page + 1 } })
+                .then(preloadImages)
+                .catch(() => {}); // only a head start: a real visit asks again
+        }).catch((err) => {
+            if (!active) return;
+            console.error('Error fetching products:', err);
+            setResult({ key, data: null, error: true });
+        });
+        return () => { active = false; };
+    }, [key, attempt]);
+
+    const settled = result.key === key;
+    // A prefetched page is read straight from the cache, so it shows without a loading frame.
+    const data = (settled && result.data) || (key ? listingCache.peek({ url, params }) : undefined);
+    const error = settled && result.error;
+
     return {
-        products: current ? result.products : NONE,
-        initialLoading: !current,
-        refreshing: current && result.key !== key,
-        error: result.key === key && result.error,
-        retry: useCallback(() => setAttempt((n) => n + 1), []),
+        products: data?.products ?? [],
+        // while a page loads, the last known totals keep the pagination bar in place
+        pagination: (data ?? result.data)?.pagination,
+        loading: !data && !error,
+        error,
+        retry: useCallback(() => {
+            setResult({ key: '', data: null, error: false });
+            setAttempt((n) => n + 1);
+        }, []),
     };
 }

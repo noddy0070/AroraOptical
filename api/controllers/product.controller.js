@@ -4,7 +4,33 @@ import mongoose from "mongoose";
 import { onProductDeleted, onProductsChanged } from "../services/merchantSyncService.js";
 import { availabilityFilter } from "../utils/inventory.js";
 import { ATTRIBUTE_NAME_PATTERN, buildFilterOptions } from "../utils/filterOptions.js";
+import { parsePagination } from "../utils/pagination.js";
+import {
+  CARD_FIELDS, buildListingFilter, buildListingSort, escapeRegex, parseListingFilters,
+} from "../utils/listingQuery.js";
 import * as XLSX from "xlsx";
+
+const MAX_PAGE_SIZE = 100;
+const BESTSELLER_COUNT = 20;
+
+// One page of product cards plus the count of everything that matches.
+const findPage = async (query, sort, { page, limit }) => {
+  const [products, total] = await Promise.all([
+    Product.find(query).sort(sort).skip((page - 1) * limit).limit(limit).select(CARD_FIELDS).lean(),
+    Product.countDocuments(query),
+  ]);
+  const totalPages = Math.ceil(total / limit);
+  return {
+    products,
+    pagination: { page, limit, total, totalPages, hasNextPage: page < totalPages, hasPrevPage: page > 1 },
+  };
+};
+
+// Adds the filter panel's choices to a page's own conditions.
+const withFilters = (base, filters) => {
+  const extra = buildListingFilter(parseListingFilters(filters));
+  return extra.$and ? { ...base, $and: [...(base.$and ?? []), ...extra.$and] } : base;
+};
 
 export const addProduct = async (req, res, next) => {
   const {
@@ -110,6 +136,26 @@ export const getProducts = async (req, res, next) => {
     // Filtered in the database so that limits and totals count only matching products
     Object.assign(query, availabilityFilter(stock));
     
+    // With `page`, the reply is one page of cards. Without it (home page, similar products)
+    // the older unpaginated reply is kept.
+    if (req.query.page !== undefined) {
+      const pagination = parsePagination(req.query.page, limit, MAX_PAGE_SIZE);
+      if (!pagination) {
+        return res.status(400).json({ success: false, message: 'page and limit must be positive integers' });
+      }
+      let base = query;
+      let fallbackSort = {};
+      if (bestsellers === 'true') {
+        // Filtering and paging stay within the top sellers
+        const top = await Product.find(query).sort({ orders: -1, _id: 1 }).limit(BESTSELLER_COUNT).select('_id').lean();
+        base = { _id: { $in: top.map((p) => p._id) } };
+        fallbackSort = { orders: -1 };
+      }
+      const result = await findPage(
+        withFilters(base, req.query.filters), buildListingSort(req.query.sort, fallbackSort), pagination);
+      return res.status(200).json({ success: true, ...result });
+    }
+
     let products;
     const parsedLimit =
       typeof limit === "string" && limit.trim().length > 0 ? Number.parseInt(limit, 10) : undefined;
@@ -141,6 +187,8 @@ export const getFilterOptions = async (req, res) => {
     const [facets] = await Product.aggregate([
       {
         $facet: {
+          category: [countBy('$category')],
+          price: [countBy('$price')],
           brand: [countBy('$brand')],
           gender: [countBy('$gender')],
           attributes: [
@@ -293,42 +341,42 @@ export const testProducts = async (req, res, next) => {
 export const searchProducts = async (req, res, next) => {
   try {
     const { q, limit = 20, stock } = req.query;
-    
-    
-    if (!q || q.trim().length === 0) {
+
+    if (typeof q !== 'string' || q.trim().length === 0) {
       return res.status(400).json({ 
         success: false, 
         message: 'Search query is required' 
       });
     }
 
+    const pagination = parsePagination(req.query.page, limit, MAX_PAGE_SIZE);
+    if (!pagination) {
+      return res.status(400).json({ success: false, message: 'page and limit must be positive integers' });
+    }
+
     const searchTerm = q.trim();
-    
-    // First, let's check if there are any products at all
-    const totalProducts = await Product.countDocuments();
-    
-    // Get a sample product to check the structure
-    const sampleProduct = await Product.findOne();
-    
+    // Typed text is matched literally: "(" or "+" must not be read as a pattern
+    const pattern = escapeRegex(searchTerm);
+
     // Create search query for multiple fields
     const searchQuery = {
       ...availabilityFilter(stock),
       $or: [
         // Text search in basic fields
-        { modelTitle: { $regex: searchTerm, $options: 'i' } },
-        { modelName: { $regex: searchTerm, $options: 'i' } },
-        { modelCode: { $regex: searchTerm, $options: 'i' } },
-        { brand: { $regex: searchTerm, $options: 'i' } },
-        { description: { $regex: searchTerm, $options: 'i' } },
-        { hashtags: { $regex: searchTerm, $options: 'i' } },
+        { modelTitle: { $regex: pattern, $options: 'i' } },
+        { modelName: { $regex: pattern, $options: 'i' } },
+        { modelCode: { $regex: pattern, $options: 'i' } },
+        { brand: { $regex: pattern, $options: 'i' } },
+        { description: { $regex: pattern, $options: 'i' } },
+        { hashtags: { $regex: pattern, $options: 'i' } },
         
         // Search in frame attributes
         { 
           frameAttributes: { 
             $elemMatch: { 
               $or: [
-                { name: { $regex: searchTerm, $options: 'i' } },
-                { value: { $regex: searchTerm, $options: 'i' } }
+                { name: { $regex: pattern, $options: 'i' } },
+                { value: { $regex: pattern, $options: 'i' } }
               ]
             } 
           } 
@@ -339,8 +387,8 @@ export const searchProducts = async (req, res, next) => {
           lensAttributes: { 
             $elemMatch: { 
               $or: [
-                { name: { $regex: searchTerm, $options: 'i' } },
-                { value: { $regex: searchTerm, $options: 'i' } }
+                { name: { $regex: pattern, $options: 'i' } },
+                { value: { $regex: pattern, $options: 'i' } }
               ]
             } 
           } 
@@ -351,8 +399,8 @@ export const searchProducts = async (req, res, next) => {
           generalAttributes: { 
             $elemMatch: { 
               $or: [
-                { name: { $regex: searchTerm, $options: 'i' } },
-                { value: { $regex: searchTerm, $options: 'i' } }
+                { name: { $regex: pattern, $options: 'i' } },
+                { value: { $regex: pattern, $options: 'i' } }
               ]
             } 
           } 
@@ -360,27 +408,23 @@ export const searchProducts = async (req, res, next) => {
       ]
     };
 
-    const products = await Product.find(searchQuery)
-      .limit(parseInt(limit))
-      .sort({ orders: -1, createdAt: -1 });
+    const result = await findPage(
+      withFilters(searchQuery, req.query.filters),
+      buildListingSort(req.query.sort, { orders: -1, createdAt: -1 }),
+      pagination);
 
     res.status(200).json({
       success: true,
-      products,
-      total: products.length,
+      ...result,
+      total: result.pagination.total,
       searchTerm,
-      debug: {
-        totalProductsInDB: totalProducts,
-        searchQuery: searchQuery
-      }
     });
 
   } catch (error) {
     console.error('Search error:', error);
-    res.status(500).json({ 
-      success: false, 
+    res.status(500).json({
+      success: false,
       message: 'Server error during search',
-      error: error.message
     });
   }
 };

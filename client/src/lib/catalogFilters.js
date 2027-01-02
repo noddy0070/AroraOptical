@@ -1,12 +1,8 @@
-// Filtering for the listing pages. Options come from the data (the loaded products, or the
-// cached filter options), so a new category or brand shows up without a code change.
+// Filter panel sections for the listing pages, built from the server's filter options so a
+// new category or brand shows up without a code change. Matching itself happens on the server
+// (api/utils/listingQuery.js).
 
-const PRICE_BANDS = [
-  { label: 'Under ₹5,000', min: 0, max: 5000 },
-  { label: '₹5,000 – ₹10,000', min: 5000, max: 10000 },
-  { label: '₹10,000 – ₹15,000', min: 10000, max: 15000 },
-  { label: 'Above ₹15,000', min: 15000, max: Infinity },
-];
+const PRICE_ORDER = ['Under ₹5,000', '₹5,000 – ₹10,000', '₹10,000 – ₹15,000', 'Above ₹15,000'];
 
 // Colour names are descriptive ("Shiny black & pale gold"), so group by keyword.
 const COLOR_FAMILIES = {
@@ -30,51 +26,26 @@ const GENDERS = { man: 'Men', men: 'Men', woman: 'Women', women: 'Women', kid: '
 
 export const normalizeGender = (gender) => GENDERS[String(gender ?? '').trim().toLowerCase()] ?? '';
 
-// Values are compared ignoring case and extra spaces.
-const clean = (value) => String(value ?? '').trim().replace(/\s+/g, ' ');
-const key = (value) => clean(value).toLowerCase();
-
-const attribute = (product, name) =>
-  clean(product.frameAttributes?.find((a) => key(a.name) === key(name))?.value);
+// Values are compared ignoring case.
+const key = (value) => String(value).toLowerCase();
 
 const toSizes = (text) => text.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
 
 const toColorFamilies = (text) => Object.keys(COLOR_FAMILIES).filter((family) =>
   COLOR_FAMILIES[family].some((word) => new RegExp(`\\b${word}`).test(text.toLowerCase())));
 
-const priceBandOf = (product) =>
-  PRICE_BANDS.find((band) => product.price >= band.min && product.price < band.max)?.label;
-
-// Each section: the values a product has for it. Sections with a `source` can also be built
-// from the fetched filter options, through `fromSource`.
+// Each section: which fetched option list it comes from. `catalog` sections are only wanted
+// on the page that lists every category.
 const SECTIONS = [
-  { id: 'Category', values: (p) => [p.category] },
-  { id: 'Price', values: (p) => [priceBandOf(p)], order: PRICE_BANDS.map((b) => b.label) },
-  {
-    id: 'Audience',
-    order: AUDIENCES,
-    source: 'gender',
-    fromSource: (value) => [normalizeGender(value)],
-    values: (p) => [normalizeGender(p.gender)],
-    // Unisex frames also belong under Men and Women.
-    matches: (p, selected) => {
-      const gender = normalizeGender(p.gender);
-      return selected.includes(gender)
-        || (gender === 'Unisex' && (selected.includes('Men') || selected.includes('Women')));
-    },
-  },
-  { id: 'Brands', source: 'brand', values: (p) => [clean(p.brand)] },
-  { id: 'Shapes', source: 'shape', values: (p) => [attribute(p, 'Shape')] },
-  { id: 'Frame Type', source: 'frameType', values: (p) => [attribute(p, 'Frame Type')] },
-  { id: 'Frame Material', source: 'material', values: (p) => [attribute(p, 'Frame Material')] },
-  {
-    id: 'Colors',
-    order: Object.keys(COLOR_FAMILIES),
-    source: 'color',
-    fromSource: toColorFamilies,
-    values: (p) => toColorFamilies(attribute(p, 'Frame Color')),
-  },
-  { id: 'Sizes', order: SIZE_ORDER, source: 'size', fromSource: toSizes, values: (p) => toSizes(attribute(p, 'Exact Size')) },
+  { id: 'Category', source: 'category', catalog: true },
+  { id: 'Price', source: 'price', order: PRICE_ORDER, catalog: true },
+  { id: 'Audience', source: 'gender', order: AUDIENCES, fromSource: (value) => [normalizeGender(value)] },
+  { id: 'Brands', source: 'brand' },
+  { id: 'Shapes', source: 'shape' },
+  { id: 'Frame Type', source: 'frameType' },
+  { id: 'Frame Material', source: 'material' },
+  { id: 'Colors', source: 'color', order: Object.keys(COLOR_FAMILIES), fromSource: toColorFamilies },
+  { id: 'Sizes', source: 'size', order: SIZE_ORDER, fromSource: toSizes },
 ];
 
 // Ticked options stay listed even if the data no longer includes them, so they can be unticked.
@@ -87,30 +58,14 @@ const toSection = ({ id, order }, found, selected = []) => {
   return { id, options: id === 'Colors' ? options.map((colorName) => ({ colorName })) : options };
 };
 
-const hasOptions = (section) => section.options.length > 0;
-
-export function buildFilterSections(products, selected = {}) {
-  return SECTIONS.map((section) => toSection(section, products.flatMap(section.values), selected[section.id]))
-    .filter(hasOptions);
-}
-
-// The same sections from the fetched options: { brand: [...], shape: [...], ... }
-export function buildOptionSections(options, selected = {}) {
+// Sections from the fetched options: { brand: [...], shape: [...], ... }
+export function buildOptionSections(options, selected = {}, { catalogSections = false } = {}) {
   if (!options) return [];
-  return SECTIONS.filter((section) => section.source)
+  return SECTIONS.filter((section) => catalogSections || !section.catalog)
     .map((section) => toSection(
       section,
       (options[section.source] ?? []).flatMap(section.fromSource ?? ((value) => [value])),
       selected[section.id],
     ))
-    .filter(hasOptions);
-}
-
-export function filterCatalog(products, selected) {
-  const active = SECTIONS.filter(({ id }) => selected[id]?.length);
-  return products.filter((product) => active.every(({ id, values, matches }) => {
-    if (matches) return matches(product, selected[id]);
-    const wanted = new Set(selected[id].map(key));
-    return values(product).some((value) => wanted.has(key(value)));
-  }));
+    .filter((section) => section.options.length > 0);
 }

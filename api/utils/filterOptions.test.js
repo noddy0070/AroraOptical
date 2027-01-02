@@ -32,5 +32,16 @@ test('sorts frame attributes into their lists and splits sizes', () => {
 });
 
 test('an empty catalogue gives empty lists', () => {
-  assert.deepEqual(buildFilterOptions(), { gender: [], brand: [], shape: [], frameType: [], material: [], color: [], size: [] });
+  assert.deepEqual(buildFilterOptions(), {
+    category: [], gender: [], brand: [], shape: [], frameType: [], material: [], color: [], size: [], price: [],
+  });
+});
+
+test('lists categories, and only the price bands in use', () => {
+  const { category, price } = buildFilterOptions({
+    category: [row('Sunglasses'), row('Eyeglasses')],
+    price: [row(20000), row(4999), row(15000)],
+  });
+  assert.deepEqual(category, ['Eyeglasses', 'Sunglasses']);
+  assert.deepEqual(price, ['Under ₹5,000', 'Above ₹15,000']);
 });

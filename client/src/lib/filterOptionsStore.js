@@ -3,8 +3,8 @@
 
 export const FILTER_OPTIONS_KEY = 'arora_opticals_filter_options';
 export const FILTER_OPTIONS_TTL_MS = 60 * 60 * 1000;
-const CACHE_VERSION = 1; // bump when the shape of the options changes
-const LISTS = ['gender', 'brand', 'shape', 'frameType', 'material', 'color', 'size'];
+const CACHE_VERSION = 2; // bump when the shape of the options changes
+const LISTS = ['category', 'price', 'gender', 'brand', 'shape', 'frameType', 'material', 'color', 'size'];
 
 const isOptions = (data) =>
   LISTS.every((list) => Array.isArray(data?.[list]) && data[list].every((value) => typeof value === 'string'));

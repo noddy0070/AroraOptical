@@ -4,7 +4,7 @@ import AccessoriesItem from './accessoriesItem';
 import Filters from '../../components/Filters.jsx';
 import { api } from '@/lib/axios';
 import { TransitionLink } from '@/Routes/TransitionLink';
-import shopBanner1 from '../../assets/images/banners/shop-banner-1.png';
+import shopBanner1 from '../../assets/images/banners/shop-banner-1.webp';
 
 import { useNavigate, useLocation } from 'react-router-dom';
 import { accessories } from '@/data/product';

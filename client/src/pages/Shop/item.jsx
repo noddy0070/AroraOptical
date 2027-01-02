@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, memo } from 'react';
+import { CARD_SIZES, CARD_WIDTHS, imageSrcSet, resizedImage } from '@/lib/cloudinary';
+import fetchWishlist from '@/lib/wishlist';
 import wishList from '../../assets/images/icons/WishlistIcon.svg';
 import wishListFilled from '../../assets/images/icons/WishlistIconFilled.svg';
 import star from '../../assets/images/star.png';
@@ -8,7 +10,7 @@ import { api } from '@/lib/axios';
 import { useNavigate } from 'react-router-dom';
 import productPlaceholder from '../../assets/images/productPlaceholder.png';
 
-export default function Item({product}) {
+function Item({product, priority = false}) {
     const [hover, setHover] = useState(false);
     const [isInWishlist, setIsInWishlist] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -19,8 +21,7 @@ export default function Item({product}) {
         const checkWishlist = async () => {
             if (isAuthenticated && user) {
                 try {
-                    const response = await api.get(`/api/user/wishlist/${user._id}`, {
-                    });
+                    const response = await fetchWishlist(user._id);
                     if (response.data.success) {
                         const isInList = response.data.wishlist.some(item => item._id === product._id);
                         setIsInWishlist(isInList);
@@ -69,7 +70,20 @@ export default function Item({product}) {
                   >
                     <div className='aspect-square overflow-hidden rounded-t-[3vw] md:rounded-t-lg relative'>
                       <img
-                        src={product.images[0] || productPlaceholder}
+                        src={resizedImage(product.images?.[0], 480) || productPlaceholder}
+                        srcSet={imageSrcSet(product.images?.[0], CARD_WIDTHS)}
+                        sizes={CARD_SIZES}
+                        width={480}
+                        height={480}
+                        loading={priority ? 'eager' : 'lazy'}
+                        fetchpriority={priority ? 'high' : 'auto'}
+                        decoding='async'
+                        onError={(e) => {
+                          // if the resized copy fails, show the original upload
+                          if (!e.currentTarget.hasAttribute('srcset')) return;
+                          e.currentTarget.removeAttribute('srcset');
+                          e.currentTarget.src = product.images[0];
+                        }}
                         alt={product.modelTitle}
                         className='w-full h-full object-contain group-hover:scale-105 transition-transform duration-300'
                       />
@@ -134,3 +148,6 @@ export default function Item({product}) {
                   </div>
     );
 }
+
+// Sorting menus and filter panels re-render the grid; unchanged cards are skipped.
+export default memo(Item);

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import Item from './item';
+import { PAGE_SIZES } from './useListingControls';
 
 const sortOptions = [
     'Price: Low to High',
@@ -8,12 +9,14 @@ const sortOptions = [
     'Best Sellers'
 ];
 
-// Sort bar, result count, product grid and pagination shared by the shop pages.
-export default function ProductResults({ products, controls, emptyAction, emptyMessage }) {
-    const { selectedSort, setSelectedSorts, itemsPerPage, setItemsPerPage } = controls;
+const FIRST_ROW = 4; // cards visible without scrolling: their pictures load first
+
+// Sort bar, result count, product grid and pagination shared by the listing pages.
+export default function ProductResults({ listing, controls, emptyAction, emptyMessage }) {
+    const { selectedSort, setSelectedSorts, itemsPerPage, setItemsPerPage, page: currentPage, setPage: setCurrentPage } = controls;
+    const { products, pagination, loading, error, retry } = listing;
     const [hoveredSort, setHoveredSort] = useState(null);
     const [isHovered, setIsHovered] = useState(false);
-    const [currentPage, setCurrentPage] = useState(1);
 
     const addSort = (sort) => {
         if (!selectedSort.includes(sort)) {
@@ -27,43 +30,16 @@ export default function ProductResults({ products, controls, emptyAction, emptyM
         setSelectedSorts(selectedSort.filter(sort => sort !== itemToRemove));
     };
 
-    // Reset to page 1 whenever the product set, sort or page size changes
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [products, selectedSort, itemsPerPage]);
-
-    // Sort products based on selected sort options
-    const getSortedProducts = () => {
-        let sortedProducts = [...products];
-        
-        selectedSort.forEach(sort => {
-            switch(sort) {
-                case 'Price: Low to High':
-                    sortedProducts.sort((a, b) => a.price - b.price);
-                    break;
-                case 'Price: High to Low':
-                    sortedProducts.sort((a, b) => b.price - a.price);
-                    break;
-                case 'Newest Arrivals':
-                    // Assuming newer products have higher IDs or a timestamp field
-                    sortedProducts.sort((a, b) => b._id.localeCompare(a._id));
-                    break;
-                case 'Best Sellers':
-                    sortedProducts.sort((a, b) => b.orders - a.orders);
-                    break;
-                default:
-                    break;
-            }
-        });
-        
-        return sortedProducts;
-    };
-
-    const sortedProducts = getSortedProducts();
-    const totalProducts = sortedProducts.length;
-    const totalPages = Math.ceil(totalProducts / itemsPerPage);
+    const totalProducts = pagination?.total ?? 0;
+    const totalPages = pagination?.totalPages ?? 0;
     const startIndex = (currentPage - 1) * itemsPerPage;
-    const paginatedProducts = sortedProducts.slice(startIndex, startIndex + itemsPerPage);
+
+    // A saved or typed ?page= beyond the end lands on the last page
+    useEffect(() => {
+        if (!loading && pagination && currentPage > Math.max(1, totalPages)) {
+            setCurrentPage(Math.max(1, totalPages));
+        }
+    }, [loading, pagination, currentPage, totalPages, setCurrentPage]);
 
     const getPageNumbers = () => {
         const pages = [];
@@ -149,13 +125,15 @@ export default function ProductResults({ products, controls, emptyAction, emptyM
         {/* Showing X–Y of Z + per-page */}
         <div className='flex items-center justify-between mb-[3vw] md:mb-[1vw] text-smallTextPhone md:text-smallText text-gray-500'>
             <span>
-                {totalProducts === 0
-                    ? 'No products'
-                    : `Showing ${startIndex + 1}–${Math.min(startIndex + itemsPerPage, totalProducts)} of ${totalProducts}`}
+                {loading
+                    ? 'Loading products…'
+                    : totalProducts === 0
+                        ? 'No products'
+                        : `Showing ${startIndex + 1}–${Math.min(startIndex + itemsPerPage, totalProducts)} of ${totalProducts}`}
             </span>
             <div className='flex items-center gap-[2vw] md:gap-[.5vw]'>
                 <span className='text-gray-400'>Show:</span>
-                {[20, 50, 100].map(n => (
+                {PAGE_SIZES.map(n => (
                     <button
                         key={n}
                         onClick={() => setItemsPerPage(n)}
@@ -172,15 +150,33 @@ export default function ProductResults({ products, controls, emptyAction, emptyM
         </div>
 
         {/* Product grid */}
-        <div className='grid grid-cols-2 md:grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-[3vw] md:gap-6'>
-            {paginatedProducts.length > 0 ? (
-                paginatedProducts.map((item, index) => (
-                    <div key={item._id || index}>
-                        <Item product={item} />
+        <div aria-busy={loading} className='grid grid-cols-2 md:grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-[3vw] md:gap-6'>
+            {loading ? (
+                Array.from({ length: itemsPerPage }, (_, i) => (
+                    <div key={i} className='rounded-[3vw] md:rounded-lg bg-white shadow-sm animate-pulse'>
+                        <div className='aspect-square rounded-t-[3vw] md:rounded-t-lg bg-gray-100' />
+                        <div className='p-[3vw] md:p-4 space-y-2'>
+                            <div className='h-[3vw] md:h-3 rounded bg-gray-100' />
+                            <div className='h-[3vw] md:h-3 w-1/2 rounded bg-gray-100' />
+                            <div className='h-[4vw] md:h-4 w-1/3 rounded bg-gray-100' />
+                        </div>
+                    </div>
+                ))
+            ) : error ? (
+                <div role='alert' className='col-span-full text-center py-[10vw] md:py-[4vw] font-roboto'>
+                    <p className='text-regularTextPhone md:text-regularText text-gray-600'>We couldn&apos;t load the products.</p>
+                    <button onClick={retry} className='mt-[3vw] md:mt-[1vw] px-[5vw] md:px-[1.5vw] py-[2vw] md:py-[.5vw] rounded-[5vw] md:rounded-[2vw] bg-black text-white text-smallTextPhone md:text-smallText'>
+                        Try again
+                    </button>
+                </div>
+            ) : products.length > 0 ? (
+                products.map((item, index) => (
+                    <div key={item._id}>
+                        <Item product={item} priority={index < FIRST_ROW} />
                     </div>
                 ))
             ) : (
-                <div className="col-span-2 md:col-span-3 flex justify-center items-center h-[50vw] md:h-[20vw]">
+                <div className="col-span-full flex justify-center items-center h-[50vw] md:h-[20vw]">
                     <div className="text-center">
                         <h4 className="text-h4TextPhone md:text-h4Text font-dyeLine font-bold mb-[2vw] md:mb-[1vw]">No Products Found</h4>
                         <p className="text-regularTextPhone md:text-regularText font-roboto text-gray-600">
@@ -197,7 +193,7 @@ export default function ProductResults({ products, controls, emptyAction, emptyM
             <div className='flex items-center justify-center gap-[2vw] md:gap-[.5vw] mt-[6vw] md:mt-[2vw] flex-wrap'>
                 {/* Prev */}
                 <button
-                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                     disabled={currentPage === 1}
                     className='px-[3vw] md:px-[.75vw] py-[1.5vw] md:py-[.4vw] rounded-[3vw] md:rounded-[.5vw] border border-gray-300 text-smallTextPhone md:text-smallText disabled:opacity-40 disabled:cursor-not-allowed hover:border-black transition-colors'
                 >
@@ -225,8 +221,8 @@ export default function ProductResults({ products, controls, emptyAction, emptyM
 
                 {/* Next */}
                 <button
-                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                    disabled={currentPage === totalPages}
+                    onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                    disabled={currentPage >= totalPages}
                     className='px-[3vw] md:px-[.75vw] py-[1.5vw] md:py-[.4vw] rounded-[3vw] md:rounded-[.5vw] border border-gray-300 text-smallTextPhone md:text-smallText disabled:opacity-40 disabled:cursor-not-allowed hover:border-black transition-colors'
                 >
                     Next ›
