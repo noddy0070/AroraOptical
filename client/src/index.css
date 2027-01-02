@@ -305,10 +305,10 @@ img {
 
 /* Disable text selection globally */
 * {
-  -webkit-user-select: none;
+  /* -webkit-user-select: none;
   -moz-user-select: none;
   -ms-user-select: none;
-  user-select: none;
+  user-select: none; */
 }
 
 /* Allow text selection for specific elements if needed */

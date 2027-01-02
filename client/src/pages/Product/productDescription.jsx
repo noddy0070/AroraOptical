@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import WishListIcon from '../../assets/images/icons/WishlistIcon.svg'
 import WishListIconFilled from '../../assets/images/icons/WishlistIconFilled.svg'
 import './product.css';
+import ProductImageGallery from '@/components/product-gallery/ProductImageGallery';
 import { renderStars } from '@/components/RenderStarts';
 import { toast } from 'react-toastify';
 import { api } from '@/lib/axios';
@@ -25,8 +26,6 @@ export default function ProductDescription({productToDisplay}){
     const navigate = useNavigate();
     const { user, isAuthenticated } = useSelector((state) => state.auth);
 
-    const [selectedIndex, setSelectedIndex] = useState(0);
-    const [hoveredIndex, setHoveredIndex] = useState(null);
     const tags = productToDisplay.hashtags.split(",").map(tag => tag.trim());
     const images = productToDisplay.images;
 
@@ -76,11 +75,6 @@ export default function ProductDescription({productToDisplay}){
         setIsMouseDown(false);
     };
   
-    const mainImageIndex = hoveredIndex !== null ? hoveredIndex : selectedIndex;
-    const mainImage = images[mainImageIndex];
-
-
-
     const [reviews, setReviews] = useState(productToDisplay.reviews || []);
     const [showReviewForm, setShowReviewForm] = useState(false);
     const [newReviewRating, setNewReviewRating] = useState(0);
@@ -288,32 +282,7 @@ export default function ProductDescription({productToDisplay}){
 
             {/* Product Images */}
             <div className='flex flex-col w-full md:w-[53.6875vw] gap-[3vw] md:gap-[1.5vw]'> 
-            <div className='flex flex-col-reverse md:flex-row  md:h-[47.75vw] w-full gap-[3vw] md:gap-[1.125vw]'>
-                {/* Thumbnails */}
-                <div className="flex flex-row md:flex-col   md:h-[46.75vw] overflow-y-auto gap-[2vw] md:gap-[1vw] hide-scrollbar">
-                    {images.map((img, index) => {
-                    // ❗ Only hide the selected image (not hovered)
-
-                    return (
-                        <img
-                                key={index}
-                                src={img}
-                                className={`h-[28vw] md:h-[7vw] w-[28vw] md:w-[6.875vw] bg-white rounded-[2.5vw] md:rounded-[10px] cursor-pointer clickable object-contain ${index==selectedIndex?"border-[2px] border-black":"border-[1px] border-gray-600"}`}
-                                onMouseEnter={() => setHoveredIndex(index)}
-                                onMouseLeave={() => setHoveredIndex(null)}
-                                onClick={() => setSelectedIndex(index)}
-                                />
-                            );
-                            })}
-                        </div>
-
-            {/* Main Image with smooth transition */}
-            <div className="relative h-full w-full md:w-[45.6875vw] ml-0 md:ml-4 overflow-hidden bg-white rounded-[5vw] md:rounded-[2vw]">
-            <img
-                key={mainImage} // ⚠️ important: force re-render on image change
-                src={mainImage}
-                className="h-full w-full object-contain clickable transition-all duration-500 ease-in-out p-[5vw] md:p-[2vw] opacity-0 animate-fade-in"
-            />
+            <ProductImageGallery key={productToDisplay._id} images={images} alt={productToDisplay.modelName}>
             <div className='absolute top-[3vw] md:top-[1vw] right-[3vw] md:right-[1vw] flex z-20 gap-[2vw] md:gap-[8px] items-center'>
                 <div 
                     ref={tagsRef}
@@ -340,10 +309,7 @@ export default function ProductDescription({productToDisplay}){
                     />
                 </button>
             </div>
-            </div>
-
-                
-                </div>
+            </ProductImageGallery>
             </div>
 
             {/* Product Description */}
